@@ -10,71 +10,66 @@ Each copy is separate: your repository, your sheet, your script, your password. 
 |---|---|
 | `yoursite/code` | Goes straight to the page |
 | `yoursite` | A box to type a code, and your public links |
-| `yoursite/admin` | Sign in with your password, then add, edit and delete links |
+| `yoursite/admin` | Sends you to your admin page, which only your Google account can open |
 
 A link is listed on the home page only if you tick "Show on home page". A short link is not private: anyone who guesses the code can follow it.
 
-## Speed
-
-Google can take a few seconds to answer. A device saves what it has seen: the home page shows the saved public list at once and updates it, and a link opened or listed in the last hour opens without waiting. So after you edit a link, a device that saw it may use the old address for up to an hour.
-
-## Make it yours
-
-Colours and fonts are at the top of `site/style.css`.
-
 ## How it is protected
 
-- Signing in takes your password **and a 6-digit code** from an authenticator app.
-- It gives the browser a temporary pass: 12 hours, or 7 days if you ask to stay signed in. The password is never stored in the browser.
-- A device that gets the password or code wrong must wait from the 5th time (30 seconds, doubling); at the 10th it is blocked for a day.
-- The right password with wrong codes, 5 times, means someone knows your password: all sign-ins stop for a day. Changing `PASSWORD` unlocks at once and signs everyone out.
-- So someone without your password cannot lock you out.
-- The `audit` tab of your sheet records sign-ins and failures (the last 500).
+The one script is deployed twice:
 
-What it cannot do:
+| Deployment | Who has access | What it can do |
+|---|---|---|
+| Public | Anyone | Read: open a code, list the public links |
+| Admin | Only myself | Add, edit and delete |
 
-- **Block an IP address.** Google does not tell the script who is calling. The "device" and "browser" in the audit are what the browser says, and can be faked.
-- **Stop slow password guessing** by someone who keeps inventing new devices. Use a long random password; the code still stands behind it.
-- **Stop code guessing or heavy traffic.** Do not treat a short link as private.
+- There is no goto password. Google signs you in, with your account's two-step sign-in. **Turn that on.**
+- The public address accepts no changes at all.
+- Before every change the script also checks that the caller is its owner, so a wrong deployment setting cannot open it up.
+- The `audit` tab of your sheet records every change (the last 500).
 
-Turn on two-step sign-in for your Google and GitHub accounts too. Whoever controls either one controls your links.
+What it cannot do: stop someone guessing codes, or sending many requests until Google's daily limit is reached.
 
-## Reusing the two-step sign-in
+## Speed
 
-`script/TwoStep.gs` works in any Google Apps Script project. Add the file, run `setUpTwoStep` once, then call `twoStepCheck(code)`. It does not limit attempts; your code must.
-
-## Try it on your machine
-
-You need Node 20 or newer. Google is imitated, running the same script file.
-
-```sh
-node dev.mjs
-```
-
-To try your real sheet before publishing, give it your script's address:
-
-```sh
-SCRIPT_URL=https://script.google.com/macros/s/.../exec node dev.mjs
-```
+Google can take a few seconds to answer. A device saves what it has seen: the home page shows the saved public list at once and updates it, and a link opened or listed in the last hour opens without waiting. After you edit a link, a device that saw it may use the old address for up to an hour.
 
 ## Set up your own
 
 Follow these steps once.
 
 1. On GitHub, press **Use this template**, or fork this repository.
-2. Make an empty Google Sheet. Open **Extensions → Apps Script**, replace the code with `script/Code.gs`. Press **+ → Script**, name it `TwoStep`, paste `script/TwoStep.gs`, and save.
-3. In **Project Settings → Script properties**, add `PASSWORD` with a value of 12 characters or more.
-4. Choose `setUpTwoStep` in the toolbar and press **Run**. The log shows a key: in your authenticator app choose **Enter a setup key** and type it.
-5. Press **Deploy → New deployment → Web app**. Set *Execute as* to yourself and *Who has access* to **Anyone**. Google warns that the app is unverified: it is your own script.
-6. Copy the web app address.
-7. In your repository, open **Settings → Secrets and variables → Actions → Variables** and add `SCRIPT_URL` with that address.
+2. Make an empty Google Sheet and open **Extensions → Apps Script**.
+3. Replace the code in `Code.gs` with `script/Code.gs`. Press **+ → HTML**, name it `Admin`, paste `script/Admin.html`, and save.
+4. In **Project Settings → Script properties**, add `SITE_URL` with your site's address.
+5. **Deploy → New deployment → Web app**: *Execute as* yourself, *Who has access* **Only myself**. Authorize it. This is your **admin address**.
+6. **Deploy → New deployment → Web app**: *Execute as* yourself, *Who has access* **Anyone**. This is your **public address**.
+7. In your repository, open **Settings → Secrets and variables → Actions → Variables**. Add `SCRIPT_URL` (public) and `ADMIN_URL` (admin).
 8. Open **Settings → Pages** and set *Source* to **GitHub Actions**. Add your own domain there if you have one.
 9. Open **Actions → Publish → Run workflow**.
 
-After changing `Code.gs`, use **Deploy → Manage deployments → Edit → New version** so the address stays the same.
+After changing the script, use **Deploy → Manage deployments → pencil → New version** on both deployments, so their addresses stay the same.
+
+If several Google accounts are signed in to one browser, Google may fail to open the admin address. Use a browser profile with only your own.
+
+## Make it yours
+
+Colours and fonts are at the top of `site/style.css`.
+
+## Try it on your machine
+
+You need Node 20 or newer. Google is imitated, running the same files.
+
+```sh
+node dev.mjs
+```
 
 ## Tests
 
 ```sh
 node --test tests/*.test.mjs
 ```
+
+## Extra: two-step codes for other projects
+
+`extras/TwoStep.gs` checks authenticator app codes in any Google Apps Script project. goto does not use it. Add the file, run `setUpTwoStep` once, then call `twoStepCheck(code)`. It does not limit attempts; your code must.

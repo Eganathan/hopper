@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <style>
+:root {
+  color-scheme:light dark;
+  --bg:#f5f7fa; --panel:#fff; --text:#172033; --muted:#616a7f; --border:#dde3ec; --edge:#7e889b; --soft:#eef2f8;
+  --accent:#315efb; --fill:#315efb; --danger:#b3261e; --warn:#8a5a00;
+  --body:"DM Sans",system-ui,sans-serif; --display:Manrope,"DM Sans",sans-serif;
+}
+@media (prefers-color-scheme:dark) {
+  :root { --bg:#0d1422; --panel:#151f30; --text:#edf2fa; --muted:#a5b2c7; --border:#2c3a50; --edge:#667693; --soft:#1d2a3e; --accent:#9db8ff; --fill:#3b5cdb; --danger:#f0716f; --warn:#f5b84d }
+}
+* { box-sizing:border-box }
+body { margin:0; min-height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font:15px/1.6 var(--body) }
+body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; background:radial-gradient(48rem 26rem at 80% -8rem, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%) }
+[hidden] { display:none !important }
+a { color:var(--accent) }
+h1,h2 { font-family:var(--display); line-height:1.2; letter-spacing:-.035em; margin:0 }
+h1 { font-size:clamp(2rem,7vw,2.75rem); font-weight:800 }
+h2 { font-size:1.15rem; font-weight:700 }
+p { margin:0 }
+
+.top { display:flex; align-items:center; justify-content:space-between; gap:16px; width:min(680px, calc(100% - 40px)); margin:0 auto; padding:18px 0; border-bottom:1px solid var(--border) }
+.brand { font:800 1.35rem var(--display); letter-spacing:-.07em; color:var(--text); text-decoration:none }
+.brand span { color:var(--accent) }
+main { flex:1; width:min(680px, calc(100% - 40px)); margin:0 auto; padding:56px 0 72px }
+main.narrow { width:min(420px, calc(100% - 40px)) }
+.lead { margin:10px 0 28px; color:var(--muted); font-size:1.05rem }
+.section-title { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:44px 0 14px }
+.section-title small { color:var(--muted) }
+
+/* buttons and fields, as on the eknath.dev sites */
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:36px; padding:0 15px; border:1px solid var(--border); border-radius:999px; background:var(--panel); color:var(--text); font:600 13px/1 var(--body); cursor:pointer; white-space:nowrap }
+.btn:hover { border-color:var(--accent); background:var(--soft) }
+.btn:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+.btn:disabled { opacity:.45; cursor:wait }
+.btn-primary { height:46px; padding:0 24px; border-color:transparent; background:var(--fill); color:#fff; font-size:15px }
+.btn-primary:hover { border-color:transparent; background:var(--fill); filter:brightness(1.1) }
+.btn-sm { height:30px; padding:0 12px; font-size:12px }
+.btn-danger { color:var(--danger) }
+.btn-danger:hover { border-color:var(--danger) }
+.btn-wide { width:100% }
+
+.card { padding:22px; border:1px solid var(--border); border-radius:12px; background:var(--panel) }
+.form { display:grid; gap:16px }
+.pair { display:grid; gap:16px; grid-template-columns:1fr 1fr }
+label { display:grid; gap:6px; font-size:12px; font-weight:600; color:var(--muted) }
+label small { font-weight:400 }
+input:not([type=checkbox]) { width:100%; min-width:0; height:44px; padding:0 13px; border:1px solid var(--edge); border-radius:10px; background:var(--bg); color:var(--text); font:15px var(--body) }
+input:focus { border-color:var(--accent); outline:2px solid color-mix(in srgb, var(--accent) 28%, transparent) }
+input[readonly] { opacity:.65 }
+.tick { display:flex; align-items:center; gap:10px; font-size:14px; font-weight:400; color:var(--text); cursor:pointer }
+.tick input { width:17px; height:17px; margin:0; accent-color:var(--fill) }
+.row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px }
+
+/* a field that shows the address in front of the code */
+.address { display:flex; align-items:stretch; border:1px solid var(--edge); border-radius:10px; background:var(--bg); overflow:hidden }
+.address:focus-within { border-color:var(--accent); outline:2px solid color-mix(in srgb, var(--accent) 28%, transparent) }
+.address .prefix { display:flex; align-items:center; padding:0 2px 0 13px; color:var(--muted); font:400 15px var(--body); white-space:nowrap }
+.address input:not([type=checkbox]) { flex:1; padding-left:2px; border:0; border-radius:0; outline:0; background:transparent }
+.go { display:flex; gap:10px }
+.go .address { flex:1; min-width:0; background:var(--panel) }
+
+.list { display:grid; gap:10px; margin:0; padding:0; list-style:none }
+.item { display:grid; gap:4px; padding:14px 16px; border:1px solid var(--border); border-radius:12px; background:var(--panel); color:var(--text); text-decoration:none }
+a.item { grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:16px }
+a.item:hover { border-color:var(--accent) }
+.item b { font-weight:600; overflow-wrap:anywhere }
+.item .code { color:var(--accent); font:600 14px var(--body); white-space:nowrap }
+.item .target { color:var(--muted); font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.item .head { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
+.item .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px }
+.tag { padding:2px 9px; border:1px solid var(--border); border-radius:6px; font-size:11px; font-weight:600; color:var(--muted) }
+.empty { color:var(--muted) }
+
+.note { margin-top:18px; min-height:1.6em; color:var(--muted); overflow-wrap:anywhere }
+.warn { margin-top:20px; padding:12px 16px; border:1px solid var(--warn); border-radius:12px; background:var(--panel); font-size:14px }
+
+.waiting { text-align:center }
+.waiting .spin { margin:0 auto 22px }
+.spin, .dot { border-radius:50%; animation:spin .8s linear infinite }
+.spin { width:40px; height:40px; border:3px solid var(--border); border-top-color:var(--accent) }
+.dot { display:inline-block; width:14px; height:14px; margin-right:8px; vertical-align:-2px; border:2px solid currentColor; border-right-color:transparent }
+@keyframes spin { to { transform:rotate(360deg) } }
+@media (prefers-reduced-motion:reduce) { .spin, .dot { animation:none } }
+@media (max-width:560px) {
+  main { padding:36px 0 56px }
+  .pair { grid-template-columns:1fr }
+  .card { padding:18px }
+}
+  </style>
+</head>
+<body>
+  <header class="top"><span class="brand">goto<span aria-hidden="true">.</span></span></header>
+  <main>
+    <h1>Your links</h1>
+    <div class="section-title"><h2 id="form-title">Add a link</h2></div>
+    <form id="add" class="card form">
+      <label><span>Short code <small>· letters, numbers and dashes</small></span>
+        <span class="address"><span class="prefix" id="prefix" aria-hidden="true">/</span><input name="code" autocapitalize="off" spellcheck="false" autocomplete="off" pattern="[A-Za-z0-9][A-Za-z0-9\-]{0,39}" required></span>
+      </label>
+      <label>Goes to<input name="url" type="url" placeholder="https://" required></label>
+      <label><span>Title <small>· optional, shown on the home page</small></span><input name="title" maxlength="120"></label>
+      <div class="row">
+        <label class="tick"><input name="public" type="checkbox">Show on home page</label>
+        <span><button type="button" class="btn" id="cancel" hidden>Cancel</button> <button class="btn btn-primary" id="save">Save link</button></span>
+      </div>
+    </form>
+    <p class="note" id="result" role="status"></p>
+    <section id="links" hidden><div class="section-title"><h2>Saved</h2><small id="count"></small></div><div class="list" id="rows"></div></section>
+  </main>
+  <script>
+    var $ = function (id) { return document.getElementById(id); };
+    var form = $('add'), f = form.elements, result = $('result');
+    var WHY = {
+      'bad-code': 'That code cannot be used. Use letters, numbers and dashes, and not “admin”.',
+      'bad-url': 'The address must start with http:// or https://.',
+      'not-found': 'That link is already gone.',
+    };
+    var links = [], site = '', editing = '';
+
+    function say(message, spinning) {
+      result.textContent = message;
+      if (spinning) { var dot = document.createElement('span'); dot.className = 'dot'; result.prepend(dot); }
+    }
+
+    // One call to the script at a time, with the buttons off while Google thinks.
+    function call(message, name, value, done) {
+      var buttons = Array.from(document.querySelectorAll('button'));
+      var enable = function (on) { buttons.forEach(function (b) { b.disabled = !on; }); };
+      enable(false); say(message, true);
+      google.script.run
+        .withSuccessHandler(function (answer) { enable(true); done(answer); })
+        .withFailureHandler(function (error) { enable(true); say(error.message || 'That did not work. Try again.'); })
+        [name](value);
+    }
+
+    // ?fresh makes this device ask Google again instead of using what it saved.
+    function short(code) { return site ? site.replace(/\/?$/, '/') + code : '/' + code; }
+
+    function el(tag, className, text) { var node = document.createElement(tag); node.className = className; node.textContent = text || ''; return node; }
+
+    function button(text, label, action) {
+      var b = el('button', 'btn btn-sm' + (text === 'Delete' ? ' btn-danger' : ''), text);
+      b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', action);
+      return b;
+    }
+
+    function copy(code) {
+      var link = short(code);
+      var fallback = function () { prompt('Copy this link', link); };
+      if (navigator.clipboard) navigator.clipboard.writeText(link).then(function () { say('Copied ' + link); }, fallback);
+      else fallback();
+    }
+
+    function draw() {
+      $('links').hidden = false;
+      $('count').textContent = links.length + (links.length === 1 ? ' link' : ' links');
+      $('rows').replaceChildren.apply($('rows'), links.length ? links.map(function (link) {
+        var row = el('div', 'item'), head = el('div', 'head'), actions = el('div', 'actions');
+        head.append(el('span', 'code', '/' + link.code));
+        if (link.title) head.append(el('b', '', link.title));
+        if (link.public) head.append(el('span', 'tag', 'On home page'));
+        actions.append(
+          button('Copy', 'Copy the short link ' + link.code, function () { copy(link.code); }),
+          button('Edit', 'Edit ' + link.code, function () { edit(link); }),
+          button('Delete', 'Delete ' + link.code, function () { remove(link); }));
+        if (site) { var open = el('a', 'btn btn-sm', 'Open'); open.href = short(link.code) + '?fresh'; open.target = '_blank'; open.rel = 'noreferrer'; actions.append(open); }
+        row.append(head, el('div', 'target', link.url), actions);
+        return row;
+      }) : [el('p', 'empty', 'No links yet. Add your first one above.')]);
+    }
+
+    function edit(link) {
+      editing = link ? link.code : '';
+      form.reset();
+      if (link) { f.code.value = link.code; f.url.value = link.url; f.title.value = link.title; f.public.checked = link.public; }
+      f.code.readOnly = !!link;
+      $('form-title').textContent = link ? 'Edit /' + link.code : 'Add a link';
+      $('save').textContent = link ? 'Save changes' : 'Save link';
+      $('cancel').hidden = !link;
+      if (link) { $('form-title').scrollIntoView(); f.url.focus(); }
+    }
+
+    function remove(link) {
+      if (!confirm('Delete /' + link.code + '? A device that opened it in the last hour may still follow it.')) return;
+      call('Deleting…', 'deleteLink', link.code, function (answer) {
+        if (!answer.ok) return say(WHY[answer.error] || 'Not deleted.');
+        links = links.filter(function (l) { return l.code !== link.code; });
+        if (editing === link.code) edit(null);
+        draw(); say('Deleted /' + link.code);
+      });
+    }
+
+    function save(link) {
+      call('Saving…', 'saveLink', link, function (answer) {
+        if (answer.error === 'exists') {
+          if (!confirm('/' + link.code + ' already goes to ' + answer.url + '. Replace it?')) return say('Not saved.');
+          link.replace = true;
+          return save(link);
+        }
+        if (!answer.ok) return say(WHY[answer.error] || 'Not saved.');
+        links = links.filter(function (l) { return l.code !== answer.code; });
+        links.push({ code: answer.code, url: link.url, title: link.title, public: link.public });
+        edit(null); draw(); say('Saved ' + short(answer.code));
+      });
+    }
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var code = f.code.value.trim().toLowerCase();
+      save({ code: code, url: f.url.value.trim(), title: f.title.value.trim(), public: f.public.checked, replace: editing === code });
+    });
+    $('cancel').addEventListener('click', function () { edit(null); say(''); });
+
+    call('Fetching your links…', 'listLinks', null, function (answer) {
+      links = answer.links; site = answer.site;
+      if (site) $('prefix').textContent = site.replace(/^https?:\/\//, '').replace(/\/?$/, '/');
+      draw(); say('');
+    });
+  </script>
+</body>
+</html>

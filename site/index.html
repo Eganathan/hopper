@@ -68,7 +68,8 @@
     };
 
     const open = async code => {
-      const known = saved(code);
+      // ?fresh, from the admin page, asks Google again rather than using what this device saved.
+      const known = location.search.includes('fresh') ? null : saved(code);
       if (known && safe(known.url) && Date.now() - known.at < KEEP) return location.replace(known.url);
       say('Taking you there', `Looking up “${code}”.`);
       $('spin').hidden = false;

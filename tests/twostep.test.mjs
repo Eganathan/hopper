@@ -1,8 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { google } from './google.mjs';
+import { google, SECRET } from './google.mjs';
 
-const at = (seconds, secret) => google({ secret, clock: () => seconds * 1000 });
+// TwoStep.gs is not part of goto: it is kept in extras/ for other projects.
+const twoStep = (secret, clock) => {
+  const g = google({ files: ['extras/TwoStep.gs'], properties: { TOTP_SECRET: secret }, clock });
+  g.check = code => g.context.twoStepCheck(code);
+  g.setUp = () => g.context.setUpTwoStep();
+  g.code = (offset = 0) => g.context.totpAt_(g.properties.get('TOTP_SECRET'), Math.floor((clock ? clock() : Date.now()) / 30000) + offset);
+  return g;
+};
+
+const at = (seconds, secret = SECRET) => twoStep(secret, () => seconds * 1000);
 
 test('gives the codes in the standard (RFC 6238, SHA-1, last six digits)', () => {
   const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'; // "12345678901234567890"
@@ -23,7 +32,7 @@ test('accepts the code now and either side of it, once each', () => {
 });
 
 test('setting up makes a new key that an authenticator app can take, and shows it', () => {
-  const g = google({ secret: '' });
+  const g = twoStep('');
   assert.equal(g.check('000000'), 'wrong');
   g.setUp();
   const secret = g.properties.get('TOTP_SECRET');

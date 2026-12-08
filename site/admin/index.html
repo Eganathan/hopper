@@ -4,237 +4,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self'; font-src 'self'; img-src data:">
   <meta name="referrer" content="no-referrer">
   <title>Your short links</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="__BASE__style.css">
 </head>
 <body>
-  <header class="top"><a class="brand" href="__BASE__">goto<span aria-hidden="true">.</span></a><button type="button" class="btn btn-sm" id="logout" hidden>Sign out</button></header>
-  <main class="narrow" id="page">
-    <section id="signed-out" hidden>
-      <h1>Sign in</h1>
-      <p class="lead">To add and change your short links.</p>
-      <form id="login" class="card form">
-        <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
-        <label><span>Code <small>· from your authenticator app</small></span><input id="otp" inputmode="numeric" autocomplete="one-time-code" required></label>
-        <label class="tick"><input id="show" type="checkbox">Show password</label>
-        <label class="tick"><input id="keep" type="checkbox">Keep me signed in for 7 days</label>
-        <button class="btn btn-primary btn-wide">Sign in</button>
-      </form>
-    </section>
-
-    <section id="signed-in" hidden>
-      <h1>Your links</h1>
-      <div id="warning" class="warn" role="alert" hidden></div>
-      <div class="section-title"><h2 id="form-title">Add a link</h2></div>
-      <form id="add" class="card form">
-        <label><span>Short code <small>· letters, numbers and dashes</small></span>
-          <span class="address"><span class="prefix" id="prefix" aria-hidden="true">/</span><input name="code" autocapitalize="off" spellcheck="false" autocomplete="off" pattern="[A-Za-z0-9][A-Za-z0-9\-]{0,39}" required></span>
-        </label>
-        <label>Goes to<input name="url" type="url" placeholder="https://" required></label>
-        <label><span>Title <small>· optional, shown on the home page</small></span><input name="title" maxlength="120"></label>
-        <div class="row">
-          <label class="tick"><input name="public" type="checkbox">Show on home page</label>
-          <span><button type="button" class="btn" id="cancel" hidden>Cancel</button> <button class="btn btn-primary" id="save">Save link</button></span>
-        </div>
-      </form>
-    </section>
-
-    <p class="note" id="result" role="status"></p>
-    <section id="links" hidden><div class="section-title"><h2>Saved</h2><small id="count"></small></div><div class="list" id="rows"></div></section>
+  <header class="top"><a class="brand" href="__BASE__">goto<span aria-hidden="true">.</span></a></header>
+  <main class="narrow">
+    <h1>Your links</h1>
+    <p class="lead" id="line">Your admin page is run by Google, where only your account can open it.</p>
+    <p><a class="btn btn-primary" id="open" hidden>Open the admin page</a></p>
   </main>
   <script>
-    const SCRIPT = '__SCRIPT_URL__', BASE = '__BASE__';
-    // Never inside someone else's page, where a click could be borrowed.
-    if (window.top !== window) { document.body.textContent = 'Open this page directly.'; throw new Error('framed'); }
-    const $ = id => document.getElementById(id);
-    const form = $('add'), f = form.elements, password = $('password'), result = $('result');
-    const WHY = {
-      'wrong-sign-in': 'Wrong password or code.', 'code-used': 'That code has been used. Wait for the next one in your app.',
-      'no-two-step': 'Two-step sign-in is not set up. Run setUpTwoStep in the Apps Script editor.', 'no-password-set': 'The script has no password of 12 characters or more. See the README.',
-      'bad-code': 'That code cannot be used. Use letters, numbers and dashes, and not “admin”.', 'bad-url': 'The address must start with http:// or https://.',
-      'not-found': 'That link is already gone.', 'bad-request': 'Your Google script is an older version. Paste Code.gs again and deploy a new version.',
-      'signed-out': 'Your sign-in has ended. Sign in again.',
-    };
-    const why = answer => WHY[answer.error] || 'That did not work. Try again.';
-    const span = s => (s >= 3600 ? `${Math.ceil(s / 3600)} hours` : s >= 90 ? `${Math.ceil(s / 60)} minutes` : `${s} seconds`);
-    const refused = answer => (answer.error === 'locked'
-      ? `Sign-in is locked for ${span(answer.seconds)}: your password was entered with wrong codes. If that was not you, change your password in the Google script now. Changing it also unlocks.`
-      : `Too many wrong attempts on this device. Try again in ${span(answer.seconds)}.`);
-
-    // A random name for this browser, so waits and blocks can be per device. It identifies nothing else.
-    const device = () => {
-      try {
-        let id = localStorage.getItem('goto-device');
-        if (!id) localStorage.setItem('goto-device', id = crypto.randomUUID());
-        return id;
-      } catch { return 'private'; }
-    };
-    const agent = () => `${navigator.userAgent.match(/Edg|Firefox|Chrome|Safari/)?.[0].replace('Edg', 'Edge') || 'browser'} on ${navigator.userAgent.match(/iPhone|iPad|Android|Mac|Windows|Linux/)?.[0] || 'unknown'}`;
-
-    // Counts down while Google will not check a password anyway.
-    let ticking;
-    const hold = answer => {
-      const until = Date.now() + answer.seconds * 1000, button = $('login').querySelector('button');
-      clearInterval(ticking);
-      const tick = () => {
-        const left = Math.ceil((until - Date.now()) / 1000);
-        button.disabled = left > 0;
-        if (left > 0) return say(refused({ ...answer, seconds: left }));
-        clearInterval(ticking); say('You can try again.');
-      };
-      ticking = setInterval(tick, 1000); tick();
-    };
-    const short = code => new URL(BASE + code, location.origin).href;
-    let links = [], editing = '';
-
-    // The pass from signing in: kept for this tab, or on the device when asked. The password is never stored.
-    const KEY = `goto:session:${BASE}`;
-    const read = store => { try { return JSON.parse(store.getItem(KEY)); } catch { return null; } };
-    let session = read(sessionStorage) || read(localStorage);
-    const remember = (value, keep) => {
-      session = value;
-      try { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); if (value) (keep ? localStorage : sessionStorage).setItem(KEY, JSON.stringify(value)); } catch { /* private window: signed in until it closes */ }
-    };
-
-    const send = async body => (await fetch(SCRIPT, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(30000) })).json();
-
-    const say = (message, spinning) => {
-      result.replaceChildren(...(spinning ? [Object.assign(document.createElement('span'), { className: 'dot', ariaHidden: 'true' })] : []), message);
-    };
-
-    $('prefix').textContent = matchMedia('(min-width: 420px)').matches ? location.host + BASE : '/';
-
-    const show = signedIn => {
-      $('page').className = signedIn ? '' : 'narrow';
-      $('logout').hidden = !signedIn;
-      $('signed-in').hidden = !signedIn;
-      $('signed-out').hidden = signedIn;
-      if (!signedIn) { $('links').hidden = true; $('rows').replaceChildren(); links = []; edit(null); password.focus(); }
-    };
-
-    // One request at a time, with the buttons off and a spinner while Google thinks.
-    const busy = async (message, work) => {
-      if (SCRIPT.startsWith('__') || !SCRIPT) return void say('Not set up yet: the SCRIPT_URL variable is missing.');
-      const buttons = [...document.querySelectorAll('button')];
-      buttons.forEach(b => { b.disabled = true; });
-      say(message, true);
-      try { await work(); } catch { say('The script did not answer. Check your list before trying again.'); }
-      buttons.forEach(b => { b.disabled = false; });
-    };
-
-    // Everything after signing in goes through here: a finished pass sends you back to the sign-in form.
-    const ask = async body => {
-      const answer = await send({ ...body, token: session?.token });
-      if (answer.error === 'signed-out') { remember(null); show(false); }
-      return answer;
-    };
-
-    const button = (text, label, action) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = `btn btn-sm${text === 'Delete' ? ' btn-danger' : ''}`; b.textContent = text; b.setAttribute('aria-label', label); b.addEventListener('click', action);
-      return b;
-    };
-
-    const el = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text ?? '' });
-    const draw = () => {
-      $('links').hidden = false;
-      $('count').textContent = `${links.length} link${links.length === 1 ? '' : 's'}`;
-      $('rows').replaceChildren(...(links.length ? links.map(link => {
-        const row = el('div', 'item link'), head = el('div', 'head'), actions = el('div', 'actions');
-        head.append(el('span', 'code', `/${link.code}`), ...(link.title ? [el('b', '', link.title)] : []), ...(link.public ? [el('span', 'tag', 'On home page')] : []));
-        actions.append(
-          button('Copy', `Copy the short link ${link.code}`, async () => { await navigator.clipboard.writeText(short(link.code)); say(`Copied ${short(link.code)}`); }),
-          button('Edit', `Edit ${link.code}`, () => edit(link)),
-          button('Delete', `Delete ${link.code}`, () => remove(link)));
-        row.append(head, el('div', 'target', link.url), actions);
-        return row;
-      }) : [el('p', 'empty', 'No links yet. Add your first one above.')]));
-    };
-
-    function edit(link) {
-      editing = link ? link.code : '';
-      form.reset();
-      if (link) { f.code.value = link.code; f.url.value = link.url; f.title.value = link.title; f.public.checked = link.public; }
-      f.code.readOnly = !!link;
-      $('form-title').textContent = link ? `Edit /${link.code}` : 'Add a link';
-      $('save').textContent = link ? 'Save changes' : 'Save link';
-      $('cancel').hidden = !link;
-      if (link) { $('form-title').scrollIntoView(); f.url.focus(); }
-    }
-
-    const load = () => busy('Fetching your links…', async () => {
-      const answer = await ask({ action: 'list' });
-      if (!answer.ok) return void say(why(answer));
-      links = answer.links; draw();
-      say('');
-    });
-
-    const remove = link => {
-      if (!confirm(`Delete /${link.code}? A device that opened it in the last hour may still follow it.`)) return;
-      busy('Deleting…', async () => {
-        const answer = await ask({ action: 'delete', code: link.code });
-        if (!answer.ok) return void say(why(answer));
-        localStorage.removeItem(`goto:${link.code}`); localStorage.removeItem('goto-list');
-        links = links.filter(l => l.code !== link.code);
-        if (editing === link.code) edit(null);
-        draw();
-        say(`Deleted /${link.code}`);
-      });
-    };
-
-    $('show').addEventListener('change', event => { password.type = event.target.checked ? 'text' : 'password'; });
-
-    $('login').addEventListener('submit', async event => {
-      event.preventDefault();
-      let signedIn = false, waiting = null;
-      await busy('Signing in…', async () => {
-        const keep = $('keep').checked;
-        const answer = await send({ action: 'login', password: password.value, code: $('otp').value, keep, device: device(), agent: agent() });
-        $('otp').value = ''; // a code is good once
-        if (answer.error === 'wait' || answer.error === 'locked') return void (waiting = answer);
-        if (!answer.ok) return void say(why(answer));
-        $('warning').hidden = !answer.missed;
-        $('warning').textContent = answer.missed ? `${answer.missed} wrong sign-in attempt${answer.missed === 1 ? '' : 's'} since you last signed in. If that was not you, look at the “audit” tab of your sheet. If it shows “right password”, change your password.` : '';
-        remember({ token: answer.token }, keep);
-        password.value = ''; password.type = 'password'; $('show').checked = false;
-        show(true); signedIn = true;
-      });
-      if (waiting) hold(waiting);
-      if (signedIn) load();
-    });
-
-    $('logout').addEventListener('click', () => busy('Signing out…', async () => {
-      const token = session?.token;
-      remember(null);
-      try { await send({ action: 'logout', token }); say('Signed out.'); }
-      catch { say('Signed out on this device. The script did not answer, so the pass runs out on its own.'); }
-      show(false);
-    }));
-
-    $('cancel').addEventListener('click', () => { edit(null); say(''); });
-
-    form.addEventListener('submit', event => {
-      event.preventDefault();
-      const link = { code: f.code.value.trim().toLowerCase(), url: f.url.value.trim(), title: f.title.value.trim(), public: f.public.checked };
-      busy('Saving…', async () => {
-        let answer = await ask({ action: 'add', ...link, replace: editing === link.code });
-        if (answer.error === 'exists') {
-          if (!confirm(`/${link.code} already goes to ${answer.url}. Replace it?`)) return void say('Not saved.');
-          answer = await ask({ action: 'add', ...link, replace: true });
-        }
-        if (!answer.ok) return void say(why(answer));
-        localStorage.removeItem(`goto:${answer.code}`); localStorage.removeItem('goto-list');
-        links = [...links.filter(l => l.code !== answer.code), { ...link, code: answer.code }];
-        edit(null); draw();
-        const a = Object.assign(document.createElement('a'), { href: short(answer.code), textContent: short(answer.code) });
-        result.replaceChildren('Saved: ', a);
-      });
-    });
-
-    if (session?.token) { show(true); load(); } else show(false);
+    const ADMIN = '__ADMIN_URL__';
+    if (/^(https:\/\/script\.google\.com\/|\/_admin$)/.test(ADMIN)) {
+      const link = document.getElementById('open');
+      link.href = ADMIN; link.hidden = false;
+      location.replace(ADMIN);
+    } else document.getElementById('line').textContent = 'Not set up yet: add the ADMIN_URL variable and publish again. See the README.';
   </script>
 </body>
 </html>
