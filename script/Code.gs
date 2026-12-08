@@ -20,6 +20,7 @@ function doGet(e) {
 function doPost(e) {
   var body;
   try { body = JSON.parse(e.postData.contents); } catch (error) { return reply({ ok: false, error: 'bad-request' }); }
+  if (!body || typeof body !== 'object') return reply({ ok: false, error: 'bad-request' });
 
   var cache = CacheService.getScriptCache();
   var tries = Number(cache.get('tries') || 0);
@@ -31,6 +32,10 @@ function doPost(e) {
     return reply({ ok: false, error: 'wrong-password' });
   }
   cache.remove('tries');
+  if (body.action === 'list') {
+    return reply({ ok: true, links: rows().map(function (r) { return { code: r.code, url: r.url, title: r.title, public: r.isPublic }; }) });
+  }
+  if (body.action === 'delete') return remove(String(body.code || '').toLowerCase());
   if (body.action !== 'add') return reply({ ok: false, error: 'bad-request' });
 
   var code = String(body.code || '').trim().toLowerCase();
@@ -48,6 +53,19 @@ function doPost(e) {
     // The quote keeps a code such as "1-2" from turning into a date.
     var values = [["'" + code, url, title, body.public === true]];
     sheet.getRange(existing ? existing.row : sheet.getLastRow() + 1, 1, 1, 4).setValues(values);
+    return reply({ ok: true, code: code });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function remove(code) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var found = rows().filter(function (r) { return r.code === code; })[0];
+    if (!found) return reply({ ok: false, error: 'not-found' });
+    linkSheet().deleteRow(found.row);
     return reply({ ok: true, code: code });
   } finally {
     lock.releaseLock();

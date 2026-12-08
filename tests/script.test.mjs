@@ -50,3 +50,16 @@ test('never writes a title that the sheet would run as a formula', () => {
   g.post(add({ title: '=IMPORTXML("https://example.com")' }));
   assert.ok(!g.data[1][2].startsWith('='));
 });
+
+test('lists every link only with the password, and deletes one', () => {
+  const g = google();
+  g.post(add());
+  g.post(add({ code: 'b', public: true }));
+  assert.equal(g.post({ action: 'list', password: 'guess' }).links, undefined);
+  assert.deepEqual(g.post({ action: 'list', password: 'local-test-only' }).links.map(l => [l.code, l.public]), [['talk', false], ['b', true]]);
+  assert.deepEqual(g.post({ action: 'delete', password: 'local-test-only', code: 'TALK' }), { ok: true, code: 'talk' });
+  assert.equal(g.get({ code: 'talk' }).error, 'not-found');
+  assert.equal(g.get({ code: 'b' }).ok, true);
+  assert.equal(g.post({ action: 'delete', password: 'local-test-only', code: 'talk' }).error, 'not-found');
+  assert.equal(g.post('null').error, 'bad-request');
+});

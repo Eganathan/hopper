@@ -21,11 +21,15 @@
     li a { display:flex; justify-content:space-between; gap:16px; padding:14px 0; border-top:1px solid var(--line); color:var(--text); text-decoration:none }
     li a:hover b { color:var(--accent) }
     li span { color:var(--muted); white-space:nowrap }
+    .spin { width:36px; height:36px; margin-bottom:20px; border:3px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite }
+    @keyframes spin { to { transform:rotate(360deg) } }
+    @media (prefers-reduced-motion: reduce) { .spin { animation:none } }
     [hidden] { display:none !important }
   </style>
 </head>
 <body>
   <main>
+    <div class="spin" id="spin" aria-hidden="true" hidden></div>
     <h1 id="heading">Short links</h1>
     <p id="line" role="status">Type a code to go to its page.</p>
     <form id="go" hidden>
@@ -63,6 +67,8 @@
       const known = saved(code);
       if (known && safe(known.url) && Date.now() - known.at < KEEP) return location.replace(known.url);
       say('Taking you there…', `Looking up “${code}”.`);
+      $('spin').hidden = false;
+      const slow = setTimeout(() => { $('line').textContent = `Still looking up “${code}”. Google is slower than usual.`; }, 5000);
       try {
         const answer = await ask(`code=${encodeURIComponent(code)}`);
         if (answer.ok && safe(answer.url)) {
@@ -74,7 +80,8 @@
       } catch {
         if (known && safe(known.url)) return location.replace(known.url);
         say('Could not look that up', 'The link list did not answer. Try again in a moment.');
-      }
+      } finally { clearTimeout(slow); }
+      $('spin').hidden = true;
       showHome();
     };
 

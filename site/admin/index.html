@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Add a short link</title>
+  <title>Your short links</title>
   <style>
     :root { color-scheme: light dark; --bg:#f5f7fa; --panel:#fff; --text:#172033; --muted:#616a7f; --line:#dde3ec; --edge:#7e889b; --accent:#315efb; }
     @media (prefers-color-scheme: dark) { :root { --bg:#0d1422; --panel:#151f30; --text:#edf2fa; --muted:#a5b2c7; --line:#2c3a50; --edge:#667693; --accent:#9db8ff; } }
@@ -23,49 +23,134 @@
     li span { color:var(--muted); white-space:nowrap }
     [hidden] { display:none !important }
     form { display:grid; gap:14px } label { display:grid; gap:5px; font-weight:600; font-size:.9rem } label.tick { display:flex; align-items:center; gap:10px; font-weight:400 } label.tick input { flex:none; width:18px; height:18px } button { justify-self:start } small { font-weight:400; color:var(--muted) }
+    h2 { margin:40px 0 8px }
+    #unlock { grid-template-columns:1fr auto; align-items:end; margin-bottom:32px }
+    .link { padding:12px 0; border-top:1px solid var(--line) } .link b { overflow-wrap:anywhere } .link div { color:var(--muted); font-size:.875rem; overflow-wrap:anywhere }
+    .link p { display:flex; gap:8px; margin:8px 0 0 }
+    button.plain { padding:6px 14px; border:1px solid var(--edge); background:transparent; color:var(--text); font-size:.875rem }
+    button:disabled { opacity:.5; cursor:wait }
   </style>
 </head>
 <body>
   <main>
-    <h1>Add a short link</h1>
-    <p>Only someone with the password can save.</p>
+    <h1>Your short links</h1>
+    <p>Only someone with the password can see or change them.</p>
+    <form id="unlock">
+      <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+      <button>Show links</button>
+    </form>
+    <h2 id="form-title">Add a link</h2>
     <form id="add">
       <label>Code <small>letters, numbers and dashes</small><input name="code" autocapitalize="off" spellcheck="false" autocomplete="off" pattern="[A-Za-z0-9][A-Za-z0-9\-]{0,39}" required></label>
       <label>Address<input name="url" type="url" placeholder="https://" required></label>
       <label>Title <small>shown on the home page</small><input name="title" maxlength="120"></label>
       <label class="tick"><input name="public" type="checkbox"> Show on home page</label>
-      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-      <button>Save link</button>
+      <button id="save">Save link</button>
+      <button type="button" class="plain" id="cancel" hidden>Cancel editing</button>
     </form>
     <p id="result" role="status"></p>
+    <section id="links" hidden><h2>Saved links</h2><div id="rows"></div></section>
   </main>
   <script>
     const SCRIPT = '__SCRIPT_URL__', BASE = '__BASE__';
-    const form = document.getElementById('add'), result = document.getElementById('result');
+    const $ = id => document.getElementById(id);
+    const form = $('add'), f = form.elements, password = $('password'), result = $('result');
     const WHY = {
       'wrong-password': 'Wrong password.', locked: 'Too many wrong passwords. Wait 15 minutes.', 'no-password-set': 'The script has no password of 12 characters or more. See the README.',
       'bad-code': 'That code cannot be used. Use letters, numbers and dashes, and not “admin”.', 'bad-url': 'The address must start with http:// or https://.',
+      'not-found': 'That link is already gone.', 'bad-request': 'Your Google script is an older version. Paste Code.gs again and deploy a new version.',
     };
-    const send = async body => (await fetch(SCRIPT, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(30000) })).json();
-    form.addEventListener('submit', async event => {
-      event.preventDefault();
+    const why = answer => WHY[answer.error] || 'That did not work. Try again.';
+    const short = code => new URL(BASE + code, location.origin).href;
+    let links = [], unlocked = false, editing = '';
+
+    const send = async body => (await fetch(SCRIPT, { method: 'POST', body: JSON.stringify({ ...body, password: password.value }), signal: AbortSignal.timeout(30000) })).json();
+
+    // One request at a time, with the buttons off while Google thinks.
+    const busy = async (message, work) => {
       if (SCRIPT.startsWith('__') || !SCRIPT) return void (result.textContent = 'Not set up yet: the SCRIPT_URL variable is missing.');
-      const f = form.elements;
-      const body = { action: 'add', password: f.password.value, code: f.code.value, url: f.url.value, title: f.title.value, public: f.public.checked };
-      result.textContent = 'Saving…';
-      try {
-        let answer = await send(body);
+      if (!password.value) { result.textContent = 'Type your password first.'; return password.focus(); }
+      const buttons = [...document.querySelectorAll('button')];
+      buttons.forEach(b => { b.disabled = true; });
+      result.textContent = message;
+      try { await work(); } catch { result.textContent = 'The script did not answer. Check your list before trying again.'; }
+      buttons.forEach(b => { b.disabled = false; });
+    };
+
+    const button = (text, label, action) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'plain'; b.textContent = text; b.setAttribute('aria-label', label); b.addEventListener('click', action);
+      return b;
+    };
+
+    const draw = () => {
+      $('links').hidden = !unlocked;
+      $('rows').replaceChildren(...(links.length ? links.map(link => {
+        const row = document.createElement('div'), name = document.createElement('b'), target = document.createElement('div'), actions = document.createElement('p');
+        row.className = 'link';
+        name.textContent = `/${link.code}${link.title ? ` · ${link.title}` : ''}${link.public ? ' · on home page' : ''}`;
+        target.textContent = link.url;
+        actions.append(
+          button('Copy', `Copy the short link ${link.code}`, async () => { await navigator.clipboard.writeText(short(link.code)); result.textContent = `Copied ${short(link.code)}`; }),
+          button('Edit', `Edit ${link.code}`, () => edit(link)),
+          button('Delete', `Delete ${link.code}`, () => remove(link)));
+        row.append(name, target, actions);
+        return row;
+      }) : [Object.assign(document.createElement('p'), { textContent: 'No links yet.' })]));
+    };
+
+    const edit = link => {
+      editing = link ? link.code : '';
+      form.reset();
+      if (link) { f.code.value = link.code; f.url.value = link.url; f.title.value = link.title; f.public.checked = link.public; }
+      f.code.readOnly = !!link;
+      $('form-title').textContent = link ? `Edit /${link.code}` : 'Add a link';
+      $('save').textContent = link ? 'Save changes' : 'Save link';
+      $('cancel').hidden = !link;
+      if (link) { $('form-title').scrollIntoView(); f.url.focus(); }
+    };
+
+    const remove = link => {
+      if (!confirm(`Delete /${link.code}? A device that opened it in the last 10 minutes may still follow it.`)) return;
+      busy('Deleting…', async () => {
+        const answer = await send({ action: 'delete', code: link.code });
+        if (!answer.ok) return void (result.textContent = why(answer));
+        localStorage.removeItem(`goto:${link.code}`);
+        links = links.filter(l => l.code !== link.code);
+        if (editing === link.code) edit(null);
+        draw();
+        result.textContent = `Deleted /${link.code}`;
+      });
+    };
+
+    $('unlock').addEventListener('submit', event => {
+      event.preventDefault();
+      busy('Fetching your links…', async () => {
+        const answer = await send({ action: 'list' });
+        if (!answer.ok) return void (result.textContent = why(answer));
+        links = answer.links; unlocked = true; draw();
+        result.textContent = `${links.length} link${links.length === 1 ? '' : 's'}.`;
+      });
+    });
+
+    $('cancel').addEventListener('click', () => { edit(null); result.textContent = ''; });
+
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const link = { code: f.code.value.trim().toLowerCase(), url: f.url.value.trim(), title: f.title.value.trim(), public: f.public.checked };
+      busy('Saving…', async () => {
+        let answer = await send({ action: 'add', ...link, replace: editing === link.code });
         if (answer.error === 'exists') {
-          if (!confirm(`“${body.code}” already goes to ${answer.url}. Replace it?`)) return void (result.textContent = 'Not saved.');
-          answer = await send({ ...body, replace: true });
+          if (!confirm(`/${link.code} already goes to ${answer.url}. Replace it?`)) return void (result.textContent = 'Not saved.');
+          answer = await send({ action: 'add', ...link, replace: true });
         }
-        if (!answer.ok) return void (result.textContent = WHY[answer.error] || 'Not saved. Try again.');
+        if (!answer.ok) return void (result.textContent = why(answer));
         localStorage.removeItem(`goto:${answer.code}`);
-        const link = new URL(BASE + answer.code, location.origin).href;
-        const a = document.createElement('a'); a.href = link; a.textContent = link;
+        links = [...links.filter(l => l.code !== answer.code), { ...link, code: answer.code }];
+        edit(null); draw();
+        const a = Object.assign(document.createElement('a'), { href: short(answer.code), textContent: short(answer.code) });
         result.replaceChildren('Saved: ', a);
-        const password = f.password.value; form.reset(); f.password.value = password;
-      } catch { result.textContent = 'The script did not answer. Check your list before trying again.'; }
+      });
     });
   </script>
 </body>

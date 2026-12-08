@@ -10,7 +10,7 @@ Each copy is separate: your repository, your sheet, your script, your password. 
 |---|---|
 | `yoursite/code` | Goes straight to the page |
 | `yoursite` | A box to type a code, and your public links |
-| `yoursite/admin` | A form to add a link, protected by your password |
+| `yoursite/admin` | Add, edit and delete links, protected by your password |
 
 A link is listed on the home page only if you tick "Show on home page". A short link is not private: anyone who guesses the code can follow it.
 

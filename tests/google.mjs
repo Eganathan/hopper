@@ -7,6 +7,7 @@ export function google({ password = 'local-test-only', values = [] } = {}) {
   const data = values.map(row => [...row]);
   const sheet = {
     getLastRow: () => data.length,
+    deleteRow: row => data.splice(row - 1, 1),
     getDataRange: () => ({ getValues: () => data.map(row => [...row]) }),
     getRange: (row, column, rows, columns) => ({ setValues: input => input.forEach((r, i) => {
       data[row - 1 + i] = r.map(v => (typeof v === 'string' ? v.replace(/^'/, '') : v));
