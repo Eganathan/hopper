@@ -163,11 +163,11 @@
     });
 
     const remove = link => {
-      if (!confirm(`Delete /${link.code}? A device that opened it in the last 10 minutes may still follow it.`)) return;
+      if (!confirm(`Delete /${link.code}? A device that opened it in the last hour may still follow it.`)) return;
       busy('Deleting…', async () => {
         const answer = await ask({ action: 'delete', code: link.code });
         if (!answer.ok) return void say(why(answer));
-        localStorage.removeItem(`goto:${link.code}`);
+        localStorage.removeItem(`goto:${link.code}`); localStorage.removeItem('goto-list');
         links = links.filter(l => l.code !== link.code);
         if (editing === link.code) edit(null);
         draw();
@@ -211,7 +211,7 @@
           answer = await ask({ action: 'add', ...link, replace: true });
         }
         if (!answer.ok) return void say(why(answer));
-        localStorage.removeItem(`goto:${answer.code}`);
+        localStorage.removeItem(`goto:${answer.code}`); localStorage.removeItem('goto-list');
         links = [...links.filter(l => l.code !== answer.code), { ...link, code: answer.code }];
         edit(null); draw();
         const a = Object.assign(document.createElement('a'), { href: short(answer.code), textContent: short(answer.code) });

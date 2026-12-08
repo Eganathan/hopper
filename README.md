@@ -14,6 +14,10 @@ Each copy is separate: your repository, your sheet, your script, your password. 
 
 A link is listed on the home page only if you tick "Show on home page". A short link is not private: anyone who guesses the code can follow it.
 
+## Speed
+
+Google can take a few seconds to answer. A device saves what it has seen: the home page shows the saved public list at once and updates it, and a link opened or listed in the last hour opens without waiting. So after you edit a link, a device that saw it may use the old address for up to an hour.
+
 ## How it is protected
 
 - Signing in gives the browser a temporary pass: 12 hours, or 7 days if you ask to stay signed in. The password is never stored in the browser.

@@ -13,13 +13,20 @@ var MAX_SESSIONS = 10;
 function doGet(e) {
   var params = (e && e.parameter) || {};
   if (params.list === 'public') {
-    return reply({ ok: true, links: rows().filter(function (r) { return r.isPublic; })
+    var all = rows();
+    return reply({ ok: true, version: versionOf(all), links: all.filter(function (r) { return r.isPublic; })
       .map(function (r) { return { code: r.code, url: r.url, title: r.title }; }) });
   }
   var code = String(params.code || '').toLowerCase();
   if (!CODE.test(code)) return reply({ ok: false, error: 'not-found' }); // not worth reading the sheet for
-  var found = rows().filter(function (r) { return r.code === code; })[0];
-  return reply(found ? { ok: true, url: found.url } : { ok: false, error: 'not-found' });
+  var links = rows();
+  var found = links.filter(function (r) { return r.code === code; })[0];
+  return reply(found ? { ok: true, url: found.url, version: versionOf(links) } : { ok: false, error: 'not-found', version: versionOf(links) });
+}
+
+// Changes whenever any link does, also after editing the sheet by hand. A device compares it to know its copy is old.
+function versionOf(links) {
+  return digest(JSON.stringify(links.map(function (r) { return [r.code, r.url, r.title, r.isPublic]; }))).slice(0, 12);
 }
 
 function doPost(e) {

@@ -15,8 +15,8 @@ const ready = () => {
 test('saves a link and finds it again, whatever the capitals', () => {
   const { g, add } = ready();
   assert.deepEqual(add({ code: 'Talk' }), { ok: true, code: 'talk' });
-  assert.deepEqual(g.get({ code: 'TALK' }), { ok: true, url: 'https://example.com/slides' });
-  assert.deepEqual(g.get({ code: 'nope' }), { ok: false, error: 'not-found' });
+  assert.equal(g.get({ code: 'TALK' }).url, 'https://example.com/slides');
+  assert.equal(g.get({ code: 'nope' }).error, 'not-found');
   assert.deepEqual(g.get({ code: '../x' }), { ok: false, error: 'not-found' });
 });
 
@@ -102,4 +102,17 @@ test('lists every link when signed in, and deletes one', () => {
   assert.equal(g.get({ code: 'talk' }).error, 'not-found');
   assert.equal(g.get({ code: 'b' }).ok, true);
   assert.equal(g.post({ action: 'delete', token, code: 'talk' }).error, 'not-found');
+});
+
+test('the version changes with any link, public or not, and with a hand edit of the sheet', () => {
+  const { g, add } = ready();
+  const version = () => g.get({ list: 'public' }).version;
+  const empty = version();
+  add({ code: 'secret' });
+  const one = version();
+  assert.notEqual(one, empty);
+  assert.equal(version(), one, 'the same until something changes');
+  assert.equal(g.get({ code: 'secret' }).version, one);
+  g.data[1][1] = 'https://example.com/edited-by-hand';
+  assert.notEqual(version(), one);
 });

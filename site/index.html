@@ -47,26 +47,43 @@
   <script>
     // The publishing step fills these in. See .github/workflows/deploy.yml.
     const SCRIPT = '__SCRIPT_URL__', BASE = '__BASE__';
-    const KEEP = 10 * 60 * 1000; // a device trusts an answer it has had for this long
+    const KEEP = 60 * 60 * 1000; // a link this device has seen opens at once for this long
     const $ = id => document.getElementById(id);
     const say = (heading, line) => { $('heading').textContent = heading; $('line').textContent = line; };
     const safe = url => /^https?:\/\//i.test(url || '');
     const ask = async query => (await fetch(`${SCRIPT}?${query}`, { signal: AbortSignal.timeout(20000) })).json();
-    const saved = code => { try { return JSON.parse(localStorage.getItem(`goto:${code}`)); } catch { return null; } };
+    // What this device has seen: each link it has opened, and the public list. "goto-list" cannot clash with a code.
+    const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+    const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } };
+    const forget = () => { try { Object.keys(localStorage).filter(k => /^goto:[a-z0-9-]+$/.test(k)).forEach(k => localStorage.removeItem(k)); } catch { /* private window */ } };
+    const saved = code => {
+      const opened = read(`goto:${code}`), list = read('goto-list'), listed = list?.links.find(l => l.code === code);
+      return listed && !(opened?.at > list.at) ? { url: listed.url, at: list.at } : opened;
+    };
     const path = decodeURIComponent(location.pathname.slice(BASE.length)).replace(/^\/+|\/+$/g, '').replace(/^index\.html$/, '').toLowerCase();
 
+    const draw = links => {
+      $('public').querySelector('ul').replaceChildren(...links.filter(l => safe(l.url)).map(link => {
+        const item = document.createElement('li'), a = document.createElement('a'), name = document.createElement('b'), code = document.createElement('span');
+        a.href = link.url; name.textContent = link.title || link.code; code.textContent = `/${link.code}`;
+        a.append(name, code); item.append(a);
+        return item;
+      }));
+      $('public').hidden = !$('public').querySelector('li');
+    };
+
+    // The saved list shows at once; Google is then asked, and the page updates if anything changed.
     const showHome = async () => {
       $('go').hidden = false;
-      $('loading').hidden = false;
+      const before = read('goto-list');
+      if (before) draw(before.links);
+      $('loading').hidden = !!before;
       try {
-        const { links = [] } = await ask('list=public');
-        for (const link of links.filter(l => safe(l.url))) {
-          const item = document.createElement('li'), a = document.createElement('a'), name = document.createElement('b'), code = document.createElement('span');
-          a.href = link.url; name.textContent = link.title || link.code; code.textContent = `/${link.code}`;
-          a.append(name, code); item.append(a); $('public').querySelector('ul').append(item);
-        }
-        $('public').hidden = !$('public').querySelector('li');
-      } catch { /* the code box still works */ }
+        const { version, links = [] } = await ask('list=public');
+        if (before && before.version !== version) forget();
+        write('goto-list', { version, links, at: Date.now() });
+        draw(links);
+      } catch { /* the saved list, or just the code box */ }
       $('loading').hidden = true;
     };
 
@@ -78,8 +95,9 @@
       const slow = setTimeout(() => { $('line').textContent = `Still looking up “${code}”. Google is slower than usual.`; }, 5000);
       try {
         const answer = await ask(`code=${encodeURIComponent(code)}`);
+        if (answer.version && read('goto-list') && read('goto-list').version !== answer.version) { forget(); localStorage.removeItem('goto-list'); }
         if (answer.ok && safe(answer.url)) {
-          try { localStorage.setItem(`goto:${code}`, JSON.stringify({ url: answer.url, at: Date.now() })); } catch { /* private window */ }
+          write(`goto:${code}`, { url: answer.url, at: Date.now() });
           return location.replace(answer.url);
         }
         localStorage.removeItem(`goto:${code}`);
