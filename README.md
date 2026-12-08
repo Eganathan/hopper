@@ -10,9 +10,17 @@ Each copy is separate: your repository, your sheet, your script, your password. 
 |---|---|
 | `yoursite/code` | Goes straight to the page |
 | `yoursite` | A box to type a code, and your public links |
-| `yoursite/admin` | Add, edit and delete links, protected by your password |
+| `yoursite/admin` | Sign in with your password, then add, edit and delete links |
 
 A link is listed on the home page only if you tick "Show on home page". A short link is not private: anyone who guesses the code can follow it.
+
+## How it is protected
+
+- Signing in gives the browser a temporary pass: 12 hours, or 7 days if you ask to stay signed in. The password is never stored in the browser.
+- After five wrong passwords, signing in pauses for 15 minutes. Whoever is already signed in is not affected.
+- Changing the `PASSWORD` property signs everyone out.
+
+What it cannot stop: someone guessing codes, or sending many requests until Google's daily limit is reached. Someone can also keep signing-in paused by guessing again and again. Use a long password, and do not treat a short link as private.
 
 ## Try it on your machine
 

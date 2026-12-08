@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
   <title>Short links</title>
   <style>
     :root { color-scheme: light dark; --bg:#f5f7fa; --panel:#fff; --text:#172033; --muted:#616a7f; --line:#dde3ec; --edge:#7e889b; --accent:#315efb; }
@@ -24,6 +26,8 @@
     .spin { width:36px; height:36px; margin-bottom:20px; border:3px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite }
     @keyframes spin { to { transform:rotate(360deg) } }
     @media (prefers-reduced-motion: reduce) { .spin { animation:none } }
+    .dot { display:inline-block; width:14px; height:14px; vertical-align:-2px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite }
+    @media (prefers-reduced-motion: reduce) { .dot { animation:none } }
     [hidden] { display:none !important }
   </style>
 </head>
@@ -36,6 +40,7 @@
       <input id="code" aria-label="Code" placeholder="code" autocomplete="off" autocapitalize="off" spellcheck="false" required>
       <button>Go</button>
     </form>
+    <p id="loading" hidden><span class="dot" aria-hidden="true"></span> Loading public links…</p>
     <section id="public" hidden><h2>Public links</h2><ul></ul></section>
     <noscript><p>These short links need JavaScript.</p></noscript>
   </main>
@@ -52,6 +57,7 @@
 
     const showHome = async () => {
       $('go').hidden = false;
+      $('loading').hidden = false;
       try {
         const { links = [] } = await ask('list=public');
         for (const link of links.filter(l => safe(l.url))) {
@@ -61,6 +67,7 @@
         }
         $('public').hidden = !$('public').querySelector('li');
       } catch { /* the code box still works */ }
+      $('loading').hidden = true;
     };
 
     const open = async code => {
