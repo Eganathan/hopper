@@ -8,7 +8,7 @@ import { google } from './tests/google.mjs';
 const port = Number(process.env.PORT || 8787), wait = Number(process.env.WAIT ?? 1000), password = 'local-test-only';
 const real = process.env.SCRIPT_URL || '';
 const store = new URL('.dev-links.json', import.meta.url);
-const sample = [['code', 'address', 'title', 'public'], ['github', 'https://github.com/Eganathan', 'My code', true], ['home', 'https://eknath.dev', '', false]];
+const sample = [['code', 'address', 'title', 'public'], ['docs', 'https://example.com/docs', 'Documentation', true], ['home', 'https://example.com', '', false]];
 const values = await readFile(store, 'utf8').then(JSON.parse).catch(() => sample);
 const script = google({ password, values });
 // `node dev.mjs code` prints the code the imitation expects right now.
