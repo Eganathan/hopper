@@ -33,6 +33,7 @@
     @keyframes spin { to { transform:rotate(360deg) } }
     @media (prefers-reduced-motion: reduce) { .dot { animation:none } }
     #result { margin-top:16px; min-height:1.6em }
+    .warn { margin-top:16px; padding:12px 16px; border:1px solid #c98a16; border-radius:10px }
     .link { padding:12px 0; border-top:1px solid var(--line) } .link b { overflow-wrap:anywhere } .link div { color:var(--muted); font-size:.875rem; overflow-wrap:anywhere }
     .link p { display:flex; gap:8px; margin:8px 0 0 }
     button.plain { padding:6px 14px; border:1px solid var(--edge); background:transparent; color:var(--text); font-size:.875rem }
@@ -54,6 +55,7 @@
 
     <section id="signed-in" hidden>
       <header><h1>Your short links</h1><button type="button" class="plain" id="logout">Sign out</button></header>
+      <div id="warning" class="warn" role="alert" hidden></div>
       <h2 id="form-title">Add a link</h2>
       <form id="add">
         <label>Code <small>letters, numbers and dashes</small><input name="code" autocapitalize="off" spellcheck="false" autocomplete="off" pattern="[A-Za-z0-9][A-Za-z0-9\-]{0,39}" required></label>
@@ -75,12 +77,40 @@
     const $ = id => document.getElementById(id);
     const form = $('add'), f = form.elements, password = $('password'), result = $('result');
     const WHY = {
-      'wrong-password': 'Wrong password.', locked: 'Too many wrong passwords. Wait 15 minutes.', 'no-password-set': 'The script has no password of 12 characters or more. See the README.',
+      'wrong-password': 'Wrong password.', 'no-password-set': 'The script has no password of 12 characters or more. See the README.',
       'bad-code': 'That code cannot be used. Use letters, numbers and dashes, and not “admin”.', 'bad-url': 'The address must start with http:// or https://.',
       'not-found': 'That link is already gone.', 'bad-request': 'Your Google script is an older version. Paste Code.gs again and deploy a new version.',
       'signed-out': 'Your sign-in has ended. Sign in again.',
     };
     const why = answer => WHY[answer.error] || 'That did not work. Try again.';
+    const span = s => (s >= 3600 ? `${Math.ceil(s / 3600)} hours` : s >= 90 ? `${Math.ceil(s / 60)} minutes` : `${s} seconds`);
+    const refused = answer => (answer.error === 'locked'
+      ? `Sign-in is locked for ${span(answer.seconds)} after too many wrong passwords. If this was not you, change your password in the Google script; that also unlocks it.`
+      : `Too many wrong passwords on this device. Try again in ${span(answer.seconds)}. If this was not you, change your password in the Google script.`);
+
+    // A random name for this browser, so waits and blocks can be per device. It identifies nothing else.
+    const device = () => {
+      try {
+        let id = localStorage.getItem('goto-device');
+        if (!id) localStorage.setItem('goto-device', id = crypto.randomUUID());
+        return id;
+      } catch { return 'private'; }
+    };
+    const agent = () => `${navigator.userAgent.match(/Edg|Firefox|Chrome|Safari/)?.[0].replace('Edg', 'Edge') || 'browser'} on ${navigator.userAgent.match(/iPhone|iPad|Android|Mac|Windows|Linux/)?.[0] || 'unknown'}`;
+
+    // Counts down while Google will not check a password anyway.
+    let ticking;
+    const hold = answer => {
+      const until = Date.now() + answer.seconds * 1000, button = $('login').querySelector('button');
+      clearInterval(ticking);
+      const tick = () => {
+        const left = Math.ceil((until - Date.now()) / 1000);
+        button.disabled = left > 0;
+        if (left > 0) return say(refused({ ...answer, seconds: left }));
+        clearInterval(ticking); say('You can try again.');
+      };
+      ticking = setInterval(tick, 1000); tick();
+    };
     const short = code => new URL(BASE + code, location.origin).href;
     let links = [], editing = '';
 
@@ -179,15 +209,19 @@
 
     $('login').addEventListener('submit', async event => {
       event.preventDefault();
-      let signedIn = false;
+      let signedIn = false, waiting = null;
       await busy('Signing in…', async () => {
         const keep = $('keep').checked;
-        const answer = await send({ action: 'login', password: password.value, keep });
+        const answer = await send({ action: 'login', password: password.value, keep, device: device(), agent: agent() });
+        if (answer.error === 'wait' || answer.error === 'locked') return void (waiting = answer);
         if (!answer.ok) return void say(why(answer));
+        $('warning').hidden = !answer.missed;
+        $('warning').textContent = answer.missed ? `${answer.missed} wrong password${answer.missed === 1 ? ' was' : 's were'} tried since you last signed in. If that was not you, change your password in the Google script. The “audit” tab of your sheet has the times.` : '';
         remember({ token: answer.token }, keep);
         password.value = ''; password.type = 'password'; $('show').checked = false;
         show(true); signedIn = true;
       });
+      if (waiting) hold(waiting);
       if (signedIn) load();
     });
 

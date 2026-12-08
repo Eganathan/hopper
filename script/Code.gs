@@ -1,9 +1,12 @@
 // goto: the Google script behind your short links. Paste this into Extensions > Apps Script of an empty Google Sheet.
 // Set one script property, PASSWORD (12 characters or more), then deploy as a web app. The README has the steps.
-// The sheet's columns are: code, address, title, public.
+// The sheet's columns are: code, address, title, public. A second tab, "audit", records sign-ins.
 
-var MAX_TRIES = 5;          // wrong passwords allowed before a pause
-var PAUSE_SECONDS = 15 * 60;
+// Wrong passwords. Per device: from the 5th, a wait of 30 seconds that doubles; at the 10th, a day.
+// A device is only what the browser says it is, so there is also a limit on all of them together, which cannot be dodged.
+var FREE_TRIES = 5, DEVICE_BLOCK = 10, ALL_BLOCK = 15;
+var FIRST_WAIT = 30 * 1000, DAY = 24 * 3600 * 1000;
+var AUDIT_ROWS = 500;
 var RESERVED = ['admin'];
 var CODE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 var HOURS_SHORT = 12;       // a sign-in on a device you do not keep
@@ -70,27 +73,70 @@ function doPost(e) {
 
 function login(body) {
   var lock = LockService.getScriptLock();
-  lock.waitLock(10000); // one guess at a time, so the count cannot be raced
+  lock.waitLock(10000); // one guess at a time, so the counts cannot be raced
   try {
-    var cache = CacheService.getScriptCache();
-    var tries = Number(cache.get('tries') || 0);
-    if (tries >= MAX_TRIES) return reply({ ok: false, error: 'locked' });
     var store = PropertiesService.getScriptProperties();
     var password = store.getProperty('PASSWORD') || '';
     if (password.length < 12) return reply({ ok: false, error: 'no-password-set' });
-    if (typeof body.password !== 'string' || digest(body.password) !== digest(password)) {
-      cache.put('tries', String(tries + 1), PAUSE_SECONDS);
+
+    var now = Date.now(), mark = digest(password);
+    var guard = JSON.parse(store.getProperty('GUARD') || 'null');
+    // A new password, or a quiet day, starts the counting again.
+    if (!guard || guard.password !== mark || (now > guard.until && now - guard.last > DAY)) {
+      guard = { password: mark, fails: 0, until: 0, last: now, devices: {} };
+    }
+    var id = digest(clean(body.device, 60) || 'unknown').replace(/[^A-Za-z0-9]/g, '').slice(0, 8);
+    var device = guard.devices[id] || { fails: 0, until: 0 };
+    // While waiting, nothing is checked or recorded, so asking again and again gains nothing.
+    if (guard.until > now) return refuse('locked', guard.until - now);
+    if (device.until > now) return refuse('wait', device.until - now);
+
+    if (typeof body.password !== 'string' || digest(body.password) !== mark) {
+      guard.fails++; device.fails++; guard.last = now;
+      if (device.fails >= DEVICE_BLOCK) device.until = now + DAY;
+      else if (device.fails >= FREE_TRIES) device.until = now + FIRST_WAIT * Math.pow(2, device.fails - FREE_TRIES);
+      if (guard.fails >= ALL_BLOCK) guard.until = now + DAY;
+      guard.devices[id] = device;
+      store.setProperty('GUARD', JSON.stringify(guard));
+      store.setProperty('MISSED', String(Number(store.getProperty('MISSED') || 0) + 1));
+      audit(guard.until > now ? 'wrong password: all sign-ins locked for a day' : device.fails >= DEVICE_BLOCK ? 'wrong password: device blocked for a day' : 'wrong password', id, body.agent);
+      if (guard.until > now) return refuse('locked', guard.until - now);
+      if (device.until > now) return refuse('wait', device.until - now);
       return reply({ ok: false, error: 'wrong-password' });
     }
-    cache.remove('tries');
+
+    var missed = Number(store.getProperty('MISSED') || 0);
+    store.deleteProperty('GUARD');
+    store.deleteProperty('MISSED');
     var token = Utilities.getUuid() + Utilities.getUuid();
-    var expires = Date.now() + (body.keep === true ? HOURS_KEPT : HOURS_SHORT) * 3600000;
+    var expires = now + (body.keep === true ? HOURS_KEPT : HOURS_SHORT) * 3600000;
     tidySessions(store);
-    store.setProperty(sessionKey(token), JSON.stringify({ expires: expires, password: digest(password) }));
-    return reply({ ok: true, token: token, expires: expires });
+    store.setProperty(sessionKey(token), JSON.stringify({ expires: expires, password: mark }));
+    audit('signed in', id, body.agent);
+    return reply({ ok: true, token: token, expires: expires, missed: missed });
   } finally {
     lock.releaseLock();
   }
+}
+
+function refuse(error, milliseconds) {
+  return reply({ ok: false, error: error, seconds: Math.ceil(milliseconds / 1000) });
+}
+
+function audit(what, device, agent) {
+  var book = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = book.getSheetByName('audit');
+  if (!sheet) {
+    sheet = book.insertSheet('audit', book.getSheets().length);
+    sheet.appendRow(['when', 'what', 'device', 'browser, as it reports itself']);
+  }
+  sheet.appendRow([new Date(), what, device, clean(agent, 60)]);
+  if (sheet.getLastRow() > AUDIT_ROWS + 1) sheet.deleteRows(2, sheet.getLastRow() - AUDIT_ROWS - 1);
+}
+
+// Text from a stranger that is about to go into the sheet: plain characters only, so it can never be a formula.
+function clean(value, length) {
+  return String(value || '').replace(/[^A-Za-z0-9 ._-]/g, '').replace(/^[-. ]+/, '').slice(0, length);
 }
 
 // A pass is good until it expires, and stops working as soon as the password changes. Only its fingerprint is stored.
@@ -133,7 +179,7 @@ function remove(code) {
 }
 
 function linkSheet() {
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets().filter(function (s) { return s.getName() !== 'audit'; })[0];
   if (sheet.getLastRow() === 0) sheet.getRange(1, 1, 1, 4).setValues([['code', 'address', 'title', 'public']]);
   return sheet;
 }

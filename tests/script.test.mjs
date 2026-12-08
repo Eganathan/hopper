@@ -36,11 +36,62 @@ test('does not replace a link unless asked', () => {
   assert.equal(g.data.length, 2, 'a header and one row');
 });
 
-test('refuses a wrong password, then pauses after five, without signing out who is already in', () => {
+// A clock the test can move on.
+const timed = () => {
+  let now = 1_700_000_000_000;
+  const g = google({ clock: () => now });
+  const wrong = (device = 'a') => signIn(g, { password: 'guess', device });
+  return { g, wrong, later: seconds => { now += seconds * 1000; } };
+};
+
+test('makes a device wait from the fifth wrong password, longer each time, then blocks it for a day', () => {
+  const { g, wrong, later } = timed();
+  for (let i = 0; i < 4; i++) assert.equal(wrong().error, 'wrong-password');
+  for (const seconds of [30, 60, 120, 240, 480]) {
+    assert.deepEqual(wrong(), { ok: false, error: 'wait', seconds });
+    assert.equal(signIn(g, { device: 'a' }).error, 'wait', 'even the right password waits');
+    later(seconds + 1);
+  }
+  assert.deepEqual(wrong(), { ok: false, error: 'wait', seconds: 86400 });
+  assert.equal(signIn(g, { device: 'b' }).ok, true, 'another device is still let in');
+});
+
+test('locks every sign-in for a day after fifteen wrong passwords, whatever the device claims to be', () => {
+  const { g, wrong, later } = timed();
+  const pass = signIn(g).token;
+  for (let i = 0; i < 14; i++) assert.equal(wrong(`fake-${i}`).error, 'wrong-password');
+  assert.deepEqual(wrong('fake-14'), { ok: false, error: 'locked', seconds: 86400 });
+  assert.equal(signIn(g, { device: 'new' }).error, 'locked');
+  assert.equal(g.post({ action: 'list', token: pass }).ok, true, 'who was signed in stays in');
+  const rows = g.audit().length;
+  for (let i = 0; i < 20; i++) wrong('flood');
+  assert.equal(g.audit().length, rows, 'refused attempts are not recorded');
+  later(86401);
+  assert.equal(signIn(g).ok, true);
+});
+
+test('a new password lifts the lock, and signing in says how many wrong ones there were', () => {
+  const { g, wrong } = timed();
+  for (let i = 0; i < 15; i++) wrong(`d${i}`);
+  g.properties.set('PASSWORD', 'a-new-long-password');
+  assert.equal(signIn(g, { password: 'a-new-long-password' }).missed, 15);
+  assert.equal(signIn(g, { password: 'a-new-long-password' }).missed, 0);
+});
+
+test('records sign-ins in their own tab, never as a formula, and leaves the links alone', () => {
   const { g, add } = ready();
-  for (let i = 0; i < 5; i++) assert.equal(signIn(g, { password: 'guess' }).error, 'wrong-password');
-  assert.equal(signIn(g).error, 'locked');
-  assert.equal(add().ok, true);
+  add();
+  signIn(g, { password: 'guess', device: '=1+1', agent: '=HYPERLINK("http://bad","x")' });
+  assert.deepEqual(g.audit().map(r => r[1]), ['signed in', 'wrong password']);
+  assert.ok(g.audit().every(r => !/^[=+@-]/.test(r[2]) && !/^[=+@-]/.test(r[3]) && !/[="(]/.test(r[3])));
+  assert.deepEqual(g.tabs.map(t => t.getName()), ['Sheet1', 'audit']);
+  assert.equal(g.get({ code: 'talk' }).ok, true);
+});
+
+test('keeps the last 500 records', () => {
+  const g = google();
+  for (let i = 0; i < 520; i++) signIn(g);
+  assert.equal(g.audit().length, 500);
 });
 
 test('refuses to work with a short password', () => {
