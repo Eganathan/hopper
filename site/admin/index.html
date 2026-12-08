@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Add a short link</title>
+  <style>
+    :root { color-scheme: light dark; --bg:#f5f7fa; --panel:#fff; --text:#172033; --muted:#616a7f; --line:#dde3ec; --edge:#7e889b; --accent:#315efb; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#0d1422; --panel:#151f30; --text:#edf2fa; --muted:#a5b2c7; --line:#2c3a50; --edge:#667693; --accent:#9db8ff; } }
+    * { box-sizing:border-box }
+    body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,sans-serif }
+    main { max-width:520px; margin:0 auto; padding:64px 20px }
+    h1 { margin:0 0 8px; font-size:1.8rem; line-height:1.2 }
+    p { margin:0 0 20px; color:var(--muted) }
+    form { display:flex; gap:8px; margin-bottom:36px }
+    input { flex:1; min-width:0; padding:12px 14px; border:1px solid var(--edge); border-radius:10px; background:var(--panel); color:var(--text); font:inherit }
+    button { padding:12px 20px; border:0; border-radius:99px; background:#315efb; color:#fff; font:600 1rem system-ui,sans-serif; cursor:pointer }
+    h2 { font-size:1rem; margin:0 0 8px }
+    ul { margin:0; padding:0; list-style:none }
+    li a { display:flex; justify-content:space-between; gap:16px; padding:14px 0; border-top:1px solid var(--line); color:var(--text); text-decoration:none }
+    li a:hover b { color:var(--accent) }
+    li span { color:var(--muted); white-space:nowrap }
+    [hidden] { display:none !important }
+    form { display:grid; gap:14px } label { display:grid; gap:5px; font-weight:600; font-size:.9rem } label.tick { display:flex; align-items:center; gap:10px; font-weight:400 } label.tick input { flex:none; width:18px; height:18px } button { justify-self:start } small { font-weight:400; color:var(--muted) }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Add a short link</h1>
+    <p>Only someone with the password can save.</p>
+    <form id="add">
+      <label>Code <small>letters, numbers and dashes</small><input name="code" autocapitalize="off" spellcheck="false" autocomplete="off" pattern="[A-Za-z0-9][A-Za-z0-9\-]{0,39}" required></label>
+      <label>Address<input name="url" type="url" placeholder="https://" required></label>
+      <label>Title <small>shown on the home page</small><input name="title" maxlength="120"></label>
+      <label class="tick"><input name="public" type="checkbox"> Show on home page</label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <button>Save link</button>
+    </form>
+    <p id="result" role="status"></p>
+  </main>
+  <script>
+    const SCRIPT = '__SCRIPT_URL__', BASE = '__BASE__';
+    const form = document.getElementById('add'), result = document.getElementById('result');
+    const WHY = {
+      'wrong-password': 'Wrong password.', locked: 'Too many wrong passwords. Wait 15 minutes.', 'no-password-set': 'The script has no password of 12 characters or more. See the README.',
+      'bad-code': 'That code cannot be used. Use letters, numbers and dashes, and not “admin”.', 'bad-url': 'The address must start with http:// or https://.',
+    };
+    const send = async body => (await fetch(SCRIPT, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(15000) })).json();
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (SCRIPT.startsWith('__') || !SCRIPT) return void (result.textContent = 'Not set up yet: the SCRIPT_URL variable is missing.');
+      const f = form.elements;
+      const body = { action: 'add', password: f.password.value, code: f.code.value, url: f.url.value, title: f.title.value, public: f.public.checked };
+      result.textContent = 'Saving…';
+      try {
+        let answer = await send(body);
+        if (answer.error === 'exists') {
+          if (!confirm(`“${body.code}” already goes to ${answer.url}. Replace it?`)) return void (result.textContent = 'Not saved.');
+          answer = await send({ ...body, replace: true });
+        }
+        if (!answer.ok) return void (result.textContent = WHY[answer.error] || 'Not saved. Try again.');
+        localStorage.removeItem(`goto:${answer.code}`);
+        const link = new URL(BASE + answer.code, location.origin).href;
+        const a = document.createElement('a'); a.href = link; a.textContent = link;
+        result.replaceChildren('Saved: ', a);
+        const password = f.password.value; form.reset(); f.password.value = password;
+      } catch { result.textContent = 'The script did not answer. Check your list before trying again.'; }
+    });
+  </script>
+</body>
+</html>

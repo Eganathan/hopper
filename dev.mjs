@@ -1,0 +1,29 @@
+// Try goto on your machine:  node dev.mjs   (Google is imitated; links are kept in .dev-links.json)
+// WAIT=1500 node dev.mjs sets the pretend wait for each answer, in milliseconds.
+import http from 'node:http';
+import { readFile, writeFile } from 'node:fs/promises';
+import { google } from './tests/google.mjs';
+
+const port = Number(process.env.PORT || 8787), wait = Number(process.env.WAIT ?? 1000), password = 'local-test-only';
+const store = new URL('.dev-links.json', import.meta.url);
+const sample = [['code', 'address', 'title', 'public'], ['github', 'https://github.com/Eganathan', 'My code', true], ['home', 'https://eknath.dev', '', false]];
+const values = await readFile(store, 'utf8').then(JSON.parse).catch(() => sample);
+const script = google({ password, values });
+
+const page = async name => (await readFile(new URL(`site/${name}`, import.meta.url), 'utf8')).replaceAll('__SCRIPT_URL__', '/_script').replaceAll('__BASE__', '/');
+
+http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  const send = (status, type, body) => { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body); };
+  if (url.pathname === '/_script') {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const answer = req.method === 'POST' ? script.post(body) : script.get(Object.fromEntries(url.searchParams));
+    if (req.method === 'POST') await writeFile(store, JSON.stringify(script.data, null, 2));
+    return void setTimeout(() => send(200, 'application/json', JSON.stringify(answer)), wait);
+  }
+  if (url.pathname === '/admin') { res.writeHead(301, { Location: '/admin/' }); return void res.end(); }
+  if (url.pathname === '/admin/') return send(200, 'text/html; charset=utf-8', await page('admin/index.html'));
+  // As on GitHub Pages: any other address gets the 404 page, which is the same page as the home page.
+  send(url.pathname === '/' ? 200 : 404, 'text/html; charset=utf-8', await page('index.html'));
+}).listen(port, '127.0.0.1', () => console.log(`goto: http://localhost:${port}/   add links: http://localhost:${port}/admin/   password: ${password}`));

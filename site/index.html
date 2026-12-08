@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Short links</title>
+  <style>
+    :root { color-scheme: light dark; --bg:#f5f7fa; --panel:#fff; --text:#172033; --muted:#616a7f; --line:#dde3ec; --edge:#7e889b; --accent:#315efb; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#0d1422; --panel:#151f30; --text:#edf2fa; --muted:#a5b2c7; --line:#2c3a50; --edge:#667693; --accent:#9db8ff; } }
+    * { box-sizing:border-box }
+    body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,sans-serif }
+    main { max-width:520px; margin:0 auto; padding:64px 20px }
+    h1 { margin:0 0 8px; font-size:1.8rem; line-height:1.2 }
+    p { margin:0 0 20px; color:var(--muted) }
+    form { display:flex; gap:8px; margin-bottom:36px }
+    input { flex:1; min-width:0; padding:12px 14px; border:1px solid var(--edge); border-radius:10px; background:var(--panel); color:var(--text); font:inherit }
+    button { padding:12px 20px; border:0; border-radius:99px; background:#315efb; color:#fff; font:600 1rem system-ui,sans-serif; cursor:pointer }
+    h2 { font-size:1rem; margin:0 0 8px }
+    ul { margin:0; padding:0; list-style:none }
+    li a { display:flex; justify-content:space-between; gap:16px; padding:14px 0; border-top:1px solid var(--line); color:var(--text); text-decoration:none }
+    li a:hover b { color:var(--accent) }
+    li span { color:var(--muted); white-space:nowrap }
+    [hidden] { display:none !important }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 id="heading">Short links</h1>
+    <p id="line" role="status">Type a code to go to its page.</p>
+    <form id="go" hidden>
+      <input id="code" aria-label="Code" placeholder="code" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+      <button>Go</button>
+    </form>
+    <section id="public" hidden><h2>Public links</h2><ul></ul></section>
+    <noscript><p>These short links need JavaScript.</p></noscript>
+  </main>
+  <script>
+    // The publishing step fills these in. See .github/workflows/deploy.yml.
+    const SCRIPT = '__SCRIPT_URL__', BASE = '__BASE__';
+    const KEEP = 10 * 60 * 1000; // a device trusts an answer it has had for this long
+    const $ = id => document.getElementById(id);
+    const say = (heading, line) => { $('heading').textContent = heading; $('line').textContent = line; };
+    const safe = url => /^https?:\/\//i.test(url || '');
+    const ask = async query => (await fetch(`${SCRIPT}?${query}`, { signal: AbortSignal.timeout(8000) })).json();
+    const saved = code => { try { return JSON.parse(localStorage.getItem(`goto:${code}`)); } catch { return null; } };
+    const path = decodeURIComponent(location.pathname.slice(BASE.length)).replace(/^\/+|\/+$/g, '').replace(/^index\.html$/, '').toLowerCase();
+
+    const showHome = async () => {
+      $('go').hidden = false;
+      try {
+        const { links = [] } = await ask('list=public');
+        for (const link of links.filter(l => safe(l.url))) {
+          const item = document.createElement('li'), a = document.createElement('a'), name = document.createElement('b'), code = document.createElement('span');
+          a.href = link.url; name.textContent = link.title || link.code; code.textContent = `/${link.code}`;
+          a.append(name, code); item.append(a); $('public').querySelector('ul').append(item);
+        }
+        $('public').hidden = !$('public').querySelector('li');
+      } catch { /* the code box still works */ }
+    };
+
+    const open = async code => {
+      const known = saved(code);
+      if (known && safe(known.url) && Date.now() - known.at < KEEP) return location.replace(known.url);
+      say('Taking you there…', `Looking up “${code}”.`);
+      try {
+        const answer = await ask(`code=${encodeURIComponent(code)}`);
+        if (answer.ok && safe(answer.url)) {
+          try { localStorage.setItem(`goto:${code}`, JSON.stringify({ url: answer.url, at: Date.now() })); } catch { /* private window */ }
+          return location.replace(answer.url);
+        }
+        localStorage.removeItem(`goto:${code}`);
+        say('No such link', `There is no link called “${code}”. Check the spelling, or type another code.`);
+      } catch {
+        if (known && safe(known.url)) return location.replace(known.url);
+        say('Could not look that up', 'The link list did not answer. Try again in a moment.');
+      }
+      showHome();
+    };
+
+    $('go').addEventListener('submit', event => {
+      event.preventDefault();
+      const code = $('code').value.trim().toLowerCase();
+      if (code) location.href = BASE + encodeURIComponent(code);
+    });
+
+    if (SCRIPT.startsWith('__') || !SCRIPT) say('Not set up yet', 'Add your script address as the SCRIPT_URL variable, then publish again. See the README.');
+    else if (path) open(path);
+    else showHome();
+  </script>
+</body>
+</html>

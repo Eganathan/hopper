@@ -1,73 +1,44 @@
 # goto
 
-A self-hostable URL redirector built with Kotlin/JS and GitHub Pages. Map short vanity slugs to any URL — great for talks, docs, and sharing links.
+Short links on your own site, kept in your own Google Sheet. `yoursite/talk` goes to your slides.
 
-```
-url.eknath.dev/code  →  https://github.com/eknath
-url.eknath.dev/talk  →  https://slides.google.com/...
-```
+Each copy is separate: your repository, your sheet, your script, your password. Nothing is sent to the author.
 
-## How it works
+## What visitors get
 
-GitHub Pages serves `404.html` for every unmatched path. That page loads a compiled Kotlin/JS bundle which reads the slug, looks it up in `redirects.json`, and redirects the browser instantly. Unknown slugs fall back to your root domain.
+| Address | Result |
+|---|---|
+| `yoursite/code` | Goes straight to the page |
+| `yoursite` | A box to type a code, and your public links |
+| `yoursite/admin` | A form to add a link, protected by your password |
 
-## Setup
+A link is listed on the home page only if you tick "Show on home page". A short link is not private: anyone who guesses the code can follow it.
 
-### 1. Fork this repo
+## Try it on your machine
 
-### 2. Add your redirects
+You need Node 20 or newer. Google is imitated, running the same script file.
 
-Edit `redirects.json` at the root of the repo:
-
-```json
-{
-  "code": "https://github.com/yourname",
-  "talk": "https://your-slides-url.com"
-}
+```sh
+node dev.mjs
 ```
 
-### 3. Configure GitHub Pages
+## Set up your own
 
-- Go to **Settings → Pages**
-- Set source branch to `gh-pages`
+Follow these steps once.
 
-### 4. Set a custom domain *(optional)*
+1. On GitHub, press **Use this template**, or fork this repository.
+2. Make an empty Google Sheet. Open **Extensions → Apps Script**, replace the code with `script/Code.gs`, and save.
+3. In **Project Settings → Script properties**, add `PASSWORD` with a value of 12 characters or more.
+4. Press **Deploy → New deployment → Web app**. Set *Execute as* to yourself and *Who has access* to **Anyone**. Google warns that the app is unverified: it is your own script.
+5. Copy the web app address.
+6. In your repository, open **Settings → Secrets and variables → Actions → Variables** and add `SCRIPT_URL` with that address.
+7. Open **Settings → Pages** and set *Source* to **GitHub Actions**. Add your own domain there if you have one.
+8. Open **Actions → Publish → Run workflow**.
 
-Point a subdomain (e.g. `url.yourdomain.com`) to GitHub Pages via a `CNAME` DNS record, then set it in **Settings → Pages → Custom domain**.
+After changing `Code.gs`, use **Deploy → Manage deployments → Edit → New version** so the address stays the same.
 
-### 5. Push to `main`
+## Tests
 
-The GitHub Actions workflow builds the Kotlin/JS bundle and deploys it to `gh-pages` automatically on every push.
-
-## Managing redirects
-
-All redirects live in `redirects.json` — one key per slug:
-
-```json
-{
-  "slug": "https://destination-url.com"
-}
+```sh
+node --test tests/script.test.mjs
 ```
-
-Push to `main` and the site updates within ~30 seconds.
-
-## Local build
-
-Requires JDK 17+.
-
-```bash
-./gradlew jsBrowserDistribution
-```
-
-Output lands in `build/dist/js/productionExecutable/`.
-
-## Tech
-
-- [Kotlin/JS](https://kotlinlang.org/docs/js-overview.html) (IR backend)
-- [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization)
-- [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines)
-- GitHub Pages + GitHub Actions
-
-## License
-
-MIT
