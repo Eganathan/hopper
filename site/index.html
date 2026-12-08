@@ -42,7 +42,7 @@
     const $ = id => document.getElementById(id);
     const say = (heading, line) => { $('heading').textContent = heading; $('line').textContent = line; };
     const safe = url => /^https?:\/\//i.test(url || '');
-    const ask = async query => (await fetch(`${SCRIPT}?${query}`, { signal: AbortSignal.timeout(8000) })).json();
+    const ask = async query => (await fetch(`${SCRIPT}?${query}`, { signal: AbortSignal.timeout(20000) })).json();
     const saved = code => { try { return JSON.parse(localStorage.getItem(`goto:${code}`)); } catch { return null; } };
     const path = decodeURIComponent(location.pathname.slice(BASE.length)).replace(/^\/+|\/+$/g, '').replace(/^index\.html$/, '').toLowerCase();
 

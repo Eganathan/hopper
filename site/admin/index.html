@@ -46,7 +46,7 @@
       'wrong-password': 'Wrong password.', locked: 'Too many wrong passwords. Wait 15 minutes.', 'no-password-set': 'The script has no password of 12 characters or more. See the README.',
       'bad-code': 'That code cannot be used. Use letters, numbers and dashes, and not “admin”.', 'bad-url': 'The address must start with http:// or https://.',
     };
-    const send = async body => (await fetch(SCRIPT, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(15000) })).json();
+    const send = async body => (await fetch(SCRIPT, { method: 'POST', body: JSON.stringify(body), signal: AbortSignal.timeout(30000) })).json();
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (SCRIPT.startsWith('__') || !SCRIPT) return void (result.textContent = 'Not set up yet: the SCRIPT_URL variable is missing.');
