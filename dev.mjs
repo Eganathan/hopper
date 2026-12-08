@@ -26,6 +26,9 @@ http.createServer(async (req, res) => {
     if (req.method === 'POST') await writeFile(store, JSON.stringify(script.data, null, 2));
     return void setTimeout(() => send(200, 'application/json', JSON.stringify(answer)), wait);
   }
+  if (url.pathname === '/style.css') return send(200, 'text/css; charset=utf-8', await readFile(new URL('site/style.css', import.meta.url)));
+  const font = url.pathname.match(/^\/fonts\/([a-z-]+\.woff2)$/);
+  if (font) return send(200, 'font/woff2', await readFile(new URL(`site/fonts/${font[1]}`, import.meta.url)));
   if (url.pathname === '/admin') { res.writeHead(301, { Location: '/admin/' }); return void res.end(); }
   if (url.pathname === '/admin/') return send(200, 'text/html; charset=utf-8', await page('admin/index.html'));
   // As on GitHub Pages: any other address gets the 404 page, which is the same page as the home page.

@@ -4,72 +4,46 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <title>Your short links</title>
-  <style>
-    :root { color-scheme: light dark; --bg:#f5f7fa; --panel:#fff; --text:#172033; --muted:#616a7f; --line:#dde3ec; --edge:#7e889b; --accent:#315efb; }
-    @media (prefers-color-scheme: dark) { :root { --bg:#0d1422; --panel:#151f30; --text:#edf2fa; --muted:#a5b2c7; --line:#2c3a50; --edge:#667693; --accent:#9db8ff; } }
-    * { box-sizing:border-box }
-    body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,sans-serif }
-    main { max-width:520px; margin:0 auto; padding:64px 20px }
-    h1 { margin:0 0 8px; font-size:1.8rem; line-height:1.2 }
-    p { margin:0 0 20px; color:var(--muted) }
-    form { display:flex; gap:8px; margin-bottom:36px }
-    input { flex:1; min-width:0; padding:12px 14px; border:1px solid var(--edge); border-radius:10px; background:var(--panel); color:var(--text); font:inherit }
-    button { padding:12px 20px; border:0; border-radius:99px; background:#315efb; color:#fff; font:600 1rem system-ui,sans-serif; cursor:pointer }
-    h2 { font-size:1rem; margin:0 0 8px }
-    ul { margin:0; padding:0; list-style:none }
-    li a { display:flex; justify-content:space-between; gap:16px; padding:14px 0; border-top:1px solid var(--line); color:var(--text); text-decoration:none }
-    li a:hover b { color:var(--accent) }
-    li span { color:var(--muted); white-space:nowrap }
-    [hidden] { display:none !important }
-    form { display:grid; gap:14px } label { display:grid; gap:5px; font-weight:600; font-size:.9rem } label.tick { display:flex; align-items:center; gap:10px; font-weight:400 } label.tick input { flex:none; width:18px; height:18px } button { justify-self:start } small { font-weight:400; color:var(--muted) }
-    h2 { margin:40px 0 8px }
-    .card { padding:24px; border:1px solid var(--line); border-radius:14px; background:var(--panel) }
-    .card input { background:var(--bg) } .card button { justify-self:stretch }
-    header { display:flex; justify-content:space-between; align-items:center; gap:16px } header h1 { margin:0 }
-    .dot { display:inline-block; width:14px; height:14px; margin-right:8px; vertical-align:-2px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin .8s linear infinite }
-    @keyframes spin { to { transform:rotate(360deg) } }
-    @media (prefers-reduced-motion: reduce) { .dot { animation:none } }
-    #result { margin-top:16px; min-height:1.6em }
-    .warn { margin-top:16px; padding:12px 16px; border:1px solid #c98a16; border-radius:10px }
-    .link { padding:12px 0; border-top:1px solid var(--line) } .link b { overflow-wrap:anywhere } .link div { color:var(--muted); font-size:.875rem; overflow-wrap:anywhere }
-    .link p { display:flex; gap:8px; margin:8px 0 0 }
-    button.plain { padding:6px 14px; border:1px solid var(--edge); background:transparent; color:var(--text); font-size:.875rem }
-    button:disabled { opacity:.5; cursor:wait }
-  </style>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="__BASE__style.css">
 </head>
 <body>
-  <main>
+  <header class="top"><a class="brand" href="__BASE__">goto<span aria-hidden="true">.</span></a><button type="button" class="btn btn-sm" id="logout" hidden>Sign out</button></header>
+  <main class="narrow" id="page">
     <section id="signed-out" hidden>
       <h1>Sign in</h1>
-      <p>To add and change your short links.</p>
-      <form id="login" class="card">
+      <p class="lead">To add and change your short links.</p>
+      <form id="login" class="card form">
         <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
-        <label>Code <small>from your authenticator app</small><input id="otp" inputmode="numeric" autocomplete="one-time-code" required></label>
-        <label class="tick"><input id="show" type="checkbox"> Show password</label>
-        <label class="tick"><input id="keep" type="checkbox"> Keep me signed in on this device for 7 days</label>
-        <button>Sign in</button>
+        <label><span>Code <small>· from your authenticator app</small></span><input id="otp" inputmode="numeric" autocomplete="one-time-code" required></label>
+        <label class="tick"><input id="show" type="checkbox">Show password</label>
+        <label class="tick"><input id="keep" type="checkbox">Keep me signed in for 7 days</label>
+        <button class="btn btn-primary btn-wide">Sign in</button>
       </form>
     </section>
 
     <section id="signed-in" hidden>
-      <header><h1>Your short links</h1><button type="button" class="plain" id="logout">Sign out</button></header>
+      <h1>Your links</h1>
       <div id="warning" class="warn" role="alert" hidden></div>
-      <h2 id="form-title">Add a link</h2>
-      <form id="add">
-        <label>Code <small>letters, numbers and dashes</small><input name="code" autocapitalize="off" spellcheck="false" autocomplete="off" pattern="[A-Za-z0-9][A-Za-z0-9\-]{0,39}" required></label>
-        <label>Address<input name="url" type="url" placeholder="https://" required></label>
-        <label>Title <small>shown on the home page</small><input name="title" maxlength="120"></label>
-        <label class="tick"><input name="public" type="checkbox"> Show on home page</label>
-        <button id="save">Save link</button>
-        <button type="button" class="plain" id="cancel" hidden>Cancel editing</button>
+      <div class="section-title"><h2 id="form-title">Add a link</h2></div>
+      <form id="add" class="card form">
+        <label><span>Short code <small>· letters, numbers and dashes</small></span>
+          <span class="address"><span class="prefix" id="prefix" aria-hidden="true">/</span><input name="code" autocapitalize="off" spellcheck="false" autocomplete="off" pattern="[A-Za-z0-9][A-Za-z0-9\-]{0,39}" required></span>
+        </label>
+        <label>Goes to<input name="url" type="url" placeholder="https://" required></label>
+        <label><span>Title <small>· optional, shown on the home page</small></span><input name="title" maxlength="120"></label>
+        <div class="row">
+          <label class="tick"><input name="public" type="checkbox">Show on home page</label>
+          <span><button type="button" class="btn" id="cancel" hidden>Cancel</button> <button class="btn btn-primary" id="save">Save link</button></span>
+        </div>
       </form>
     </section>
 
-    <p id="result" role="status"></p>
-    <section id="links" hidden><h2>Saved links</h2><div id="rows"></div></section>
+    <p class="note" id="result" role="status"></p>
+    <section id="links" hidden><div class="section-title"><h2>Saved</h2><small id="count"></small></div><div class="list" id="rows"></div></section>
   </main>
   <script>
     const SCRIPT = '__SCRIPT_URL__', BASE = '__BASE__';
@@ -131,7 +105,11 @@
       result.replaceChildren(...(spinning ? [Object.assign(document.createElement('span'), { className: 'dot', ariaHidden: 'true' })] : []), message);
     };
 
+    $('prefix').textContent = matchMedia('(min-width: 420px)').matches ? location.host + BASE : '/';
+
     const show = signedIn => {
+      $('page').className = signedIn ? '' : 'narrow';
+      $('logout').hidden = !signedIn;
       $('signed-in').hidden = !signedIn;
       $('signed-out').hidden = signedIn;
       if (!signedIn) { $('links').hidden = true; $('rows').replaceChildren(); links = []; edit(null); password.focus(); }
@@ -156,24 +134,24 @@
 
     const button = (text, label, action) => {
       const b = document.createElement('button');
-      b.type = 'button'; b.className = 'plain'; b.textContent = text; b.setAttribute('aria-label', label); b.addEventListener('click', action);
+      b.type = 'button'; b.className = `btn btn-sm${text === 'Delete' ? ' btn-danger' : ''}`; b.textContent = text; b.setAttribute('aria-label', label); b.addEventListener('click', action);
       return b;
     };
 
+    const el = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text ?? '' });
     const draw = () => {
       $('links').hidden = false;
+      $('count').textContent = `${links.length} link${links.length === 1 ? '' : 's'}`;
       $('rows').replaceChildren(...(links.length ? links.map(link => {
-        const row = document.createElement('div'), name = document.createElement('b'), target = document.createElement('div'), actions = document.createElement('p');
-        row.className = 'link';
-        name.textContent = `/${link.code}${link.title ? ` · ${link.title}` : ''}${link.public ? ' · on home page' : ''}`;
-        target.textContent = link.url;
+        const row = el('div', 'item link'), head = el('div', 'head'), actions = el('div', 'actions');
+        head.append(el('span', 'code', `/${link.code}`), ...(link.title ? [el('b', '', link.title)] : []), ...(link.public ? [el('span', 'tag', 'On home page')] : []));
         actions.append(
           button('Copy', `Copy the short link ${link.code}`, async () => { await navigator.clipboard.writeText(short(link.code)); say(`Copied ${short(link.code)}`); }),
           button('Edit', `Edit ${link.code}`, () => edit(link)),
           button('Delete', `Delete ${link.code}`, () => remove(link)));
-        row.append(name, target, actions);
+        row.append(head, el('div', 'target', link.url), actions);
         return row;
-      }) : [Object.assign(document.createElement('p'), { textContent: 'No links yet.' })]));
+      }) : [el('p', 'empty', 'No links yet. Add your first one above.')]));
     };
 
     function edit(link) {
@@ -191,7 +169,7 @@
       const answer = await ask({ action: 'list' });
       if (!answer.ok) return void say(why(answer));
       links = answer.links; draw();
-      say(`${links.length} link${links.length === 1 ? '' : 's'}.`);
+      say('');
     });
 
     const remove = link => {

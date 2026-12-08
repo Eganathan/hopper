@@ -18,6 +18,10 @@ A link is listed on the home page only if you tick "Show on home page". A short 
 
 Google can take a few seconds to answer. A device saves what it has seen: the home page shows the saved public list at once and updates it, and a link opened or listed in the last hour opens without waiting. So after you edit a link, a device that saw it may use the old address for up to an hour.
 
+## Make it yours
+
+Colours and fonts are at the top of `site/style.css`.
+
 ## How it is protected
 
 - Signing in takes your password **and a 6-digit code** from an authenticator app.

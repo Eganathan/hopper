@@ -4,44 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <title>Short links</title>
-  <style>
-    :root { color-scheme: light dark; --bg:#f5f7fa; --panel:#fff; --text:#172033; --muted:#616a7f; --line:#dde3ec; --edge:#7e889b; --accent:#315efb; }
-    @media (prefers-color-scheme: dark) { :root { --bg:#0d1422; --panel:#151f30; --text:#edf2fa; --muted:#a5b2c7; --line:#2c3a50; --edge:#667693; --accent:#9db8ff; } }
-    * { box-sizing:border-box }
-    body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 system-ui,sans-serif }
-    main { max-width:520px; margin:0 auto; padding:64px 20px }
-    h1 { margin:0 0 8px; font-size:1.8rem; line-height:1.2 }
-    p { margin:0 0 20px; color:var(--muted) }
-    form { display:flex; gap:8px; margin-bottom:36px }
-    input { flex:1; min-width:0; padding:12px 14px; border:1px solid var(--edge); border-radius:10px; background:var(--panel); color:var(--text); font:inherit }
-    button { padding:12px 20px; border:0; border-radius:99px; background:#315efb; color:#fff; font:600 1rem system-ui,sans-serif; cursor:pointer }
-    h2 { font-size:1rem; margin:0 0 8px }
-    ul { margin:0; padding:0; list-style:none }
-    li a { display:flex; justify-content:space-between; gap:16px; padding:14px 0; border-top:1px solid var(--line); color:var(--text); text-decoration:none }
-    li a:hover b { color:var(--accent) }
-    li span { color:var(--muted); white-space:nowrap }
-    .spin { width:36px; height:36px; margin-bottom:20px; border:3px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite }
-    @keyframes spin { to { transform:rotate(360deg) } }
-    @media (prefers-reduced-motion: reduce) { .spin { animation:none } }
-    .dot { display:inline-block; width:14px; height:14px; vertical-align:-2px; border:2px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite }
-    @media (prefers-reduced-motion: reduce) { .dot { animation:none } }
-    [hidden] { display:none !important }
-  </style>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="__BASE__style.css">
 </head>
 <body>
-  <main>
+  <header class="top"><a class="brand" href="__BASE__">goto<span aria-hidden="true">.</span></a></header>
+  <main id="page">
     <div class="spin" id="spin" aria-hidden="true" hidden></div>
-    <h1 id="heading">Short links</h1>
-    <p id="line" role="status">Type a code to go to its page.</p>
-    <form id="go" hidden>
-      <input id="code" aria-label="Code" placeholder="code" autocomplete="off" autocapitalize="off" spellcheck="false" required>
-      <button>Go</button>
+    <h1 id="heading">Where to?</h1>
+    <p class="lead" id="line" role="status">Type the code you were given.</p>
+    <form id="go" class="go" hidden>
+      <div class="address"><span class="prefix" id="prefix" aria-hidden="true">/</span><input id="code" aria-label="Code" placeholder="code" autocomplete="off" autocapitalize="off" spellcheck="false" required></div>
+      <button class="btn btn-primary">Go</button>
     </form>
-    <p id="loading" hidden><span class="dot" aria-hidden="true"></span> Loading public links…</p>
-    <section id="public" hidden><h2>Public links</h2><ul></ul></section>
+    <p class="note" id="loading" hidden><span class="dot" aria-hidden="true"></span>Loading public links…</p>
+    <section id="public" hidden><div class="section-title"><h2>Public links</h2></div><ul class="list"></ul></section>
     <noscript><p>These short links need JavaScript.</p></noscript>
   </main>
   <script>
@@ -65,7 +45,7 @@
     const draw = links => {
       $('public').querySelector('ul').replaceChildren(...links.filter(l => safe(l.url)).map(link => {
         const item = document.createElement('li'), a = document.createElement('a'), name = document.createElement('b'), code = document.createElement('span');
-        a.href = link.url; name.textContent = link.title || link.code; code.textContent = `/${link.code}`;
+        a.className = 'item'; code.className = 'code'; a.href = link.url; name.textContent = link.title || link.code; code.textContent = `/${link.code}`;
         a.append(name, code); item.append(a);
         return item;
       }));
@@ -90,8 +70,9 @@
     const open = async code => {
       const known = saved(code);
       if (known && safe(known.url) && Date.now() - known.at < KEEP) return location.replace(known.url);
-      say('Taking you there…', `Looking up “${code}”.`);
+      say('Taking you there', `Looking up “${code}”.`);
       $('spin').hidden = false;
+      $('page').className = 'waiting';
       const slow = setTimeout(() => { $('line').textContent = `Still looking up “${code}”. Google is slower than usual.`; }, 5000);
       try {
         const answer = await ask(`code=${encodeURIComponent(code)}`);
@@ -107,8 +88,12 @@
         say('Could not look that up', 'The link list did not answer. Try again in a moment.');
       } finally { clearTimeout(slow); }
       $('spin').hidden = true;
+      $('page').className = '';
       showHome();
     };
+
+    // The address in front of the box, left out where there is no room for it.
+    $('prefix').textContent = matchMedia('(min-width: 420px)').matches ? location.host + BASE : '/';
 
     $('go').addEventListener('submit', event => {
       event.preventDefault();
