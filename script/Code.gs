@@ -84,7 +84,8 @@ function deleteLink(code) {
 
 // ---- inside ----
 
-// Google says who is asking. For a stranger the address is empty. Whatever the deployment settings say, only you pass.
+// Google says who is asking. For a stranger the address is empty. Both deployments must be "Execute as: Me": the
+// check compares the caller with the account the script runs as.
 function isOwner_() {
   var caller = Session.getActiveUser().getEmail();
   return caller !== '' && caller === Session.getEffectiveUser().getEmail();
