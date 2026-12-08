@@ -1,16 +1,18 @@
 // Try goto on your machine:  node dev.mjs   (Google is imitated; links are kept in .dev-links.json)
+// SCRIPT_URL=https://script.google.com/macros/s/.../exec node dev.mjs uses your real sheet instead.
 // WAIT=1500 node dev.mjs sets the pretend wait for each answer, in milliseconds.
 import http from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
 import { google } from './tests/google.mjs';
 
 const port = Number(process.env.PORT || 8787), wait = Number(process.env.WAIT ?? 1000), password = 'local-test-only';
+const real = process.env.SCRIPT_URL || '';
 const store = new URL('.dev-links.json', import.meta.url);
 const sample = [['code', 'address', 'title', 'public'], ['github', 'https://github.com/Eganathan', 'My code', true], ['home', 'https://eknath.dev', '', false]];
 const values = await readFile(store, 'utf8').then(JSON.parse).catch(() => sample);
 const script = google({ password, values });
 
-const page = async name => (await readFile(new URL(`site/${name}`, import.meta.url), 'utf8')).replaceAll('__SCRIPT_URL__', '/_script').replaceAll('__BASE__', '/');
+const page = async name => (await readFile(new URL(`site/${name}`, import.meta.url), 'utf8')).replaceAll('__SCRIPT_URL__', real || '/_script').replaceAll('__BASE__', '/');
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
@@ -26,4 +28,4 @@ http.createServer(async (req, res) => {
   if (url.pathname === '/admin/') return send(200, 'text/html; charset=utf-8', await page('admin/index.html'));
   // As on GitHub Pages: any other address gets the 404 page, which is the same page as the home page.
   send(url.pathname === '/' ? 200 : 404, 'text/html; charset=utf-8', await page('index.html'));
-}).listen(port, '127.0.0.1', () => console.log(`goto: http://localhost:${port}/   add links: http://localhost:${port}/admin/   password: ${password}`));
+}).listen(port, '127.0.0.1', () => console.log(`goto: http://localhost:${port}/   add links: http://localhost:${port}/admin/   ${real ? 'using your Google script' : `password: ${password}`}`));

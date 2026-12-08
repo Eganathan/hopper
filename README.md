@@ -22,6 +22,12 @@ You need Node 20 or newer. Google is imitated, running the same script file.
 node dev.mjs
 ```
 
+To try your real sheet before publishing, give it your script's address:
+
+```sh
+SCRIPT_URL=https://script.google.com/macros/s/.../exec node dev.mjs
+```
+
 ## Set up your own
 
 Follow these steps once.
