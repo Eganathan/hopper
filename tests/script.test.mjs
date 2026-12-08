@@ -3,14 +3,27 @@ import assert from 'node:assert/strict';
 import { google } from './google.mjs';
 
 const PASSWORD = 'local-test-only';
-const signIn = (g, extra = {}) => g.post({ action: 'login', password: PASSWORD, ...extra });
-// A fresh imitation with someone already signed in.
+// A fresh imitation with a clock the test moves on: a code works once, so each sign-in takes the next one.
+const timed = (options = {}) => {
+  let now = 1_700_000_000_000;
+  const g = google({ ...options, clock: () => now });
+  g.later = seconds => { now += seconds * 1000; };
+  g.now = () => now;
+  return g;
+};
+const signIn = (g, extra = {}) => {
+  g.later(30);
+  return g.post({ action: 'login', password: PASSWORD, code: g.code(), ...extra });
+};
+// Someone already signed in.
 const ready = () => {
-  const g = google();
+  const g = timed();
   const { token } = signIn(g);
   const add = (extra = {}) => g.post({ action: 'add', token, code: 'talk', url: 'https://example.com/slides', ...extra });
   return { g, token, add };
 };
+const wrongPassword = (g, device = 'a') => signIn(g, { password: 'guess', device });
+const wrongCode = (g, device = 'a') => signIn(g, { code: '000000', device });
 
 test('saves a link and finds it again, whatever the capitals', () => {
   const { g, add } = ready();
@@ -36,46 +49,59 @@ test('does not replace a link unless asked', () => {
   assert.equal(g.data.length, 2, 'a header and one row');
 });
 
-// A clock the test can move on.
-const timed = () => {
-  let now = 1_700_000_000_000;
-  const g = google({ clock: () => now });
-  const wrong = (device = 'a') => signIn(g, { password: 'guess', device });
-  return { g, wrong, later: seconds => { now += seconds * 1000; } };
-};
-
-test('makes a device wait from the fifth wrong password, longer each time, then blocks it for a day', () => {
-  const { g, wrong, later } = timed();
-  for (let i = 0; i < 4; i++) assert.equal(wrong().error, 'wrong-password');
+test('makes a device wait from the fifth wrong attempt, longer each time, then blocks it for a day', () => {
+  const g = timed();
+  for (let i = 0; i < 4; i++) assert.equal(wrongPassword(g).error, 'wrong-sign-in');
   for (const seconds of [30, 60, 120, 240, 480]) {
-    assert.deepEqual(wrong(), { ok: false, error: 'wait', seconds });
-    assert.equal(signIn(g, { device: 'a' }).error, 'wait', 'even the right password waits');
-    later(seconds + 1);
+    assert.deepEqual(wrongPassword(g), { ok: false, error: 'wait', seconds });
+    // asked at once, without the helper that moves the clock on
+    assert.equal(g.post({ action: 'login', password: PASSWORD, code: g.code(), device: 'a' }).error, 'wait', 'even the right ones wait');
+    g.later(seconds);
   }
-  assert.deepEqual(wrong(), { ok: false, error: 'wait', seconds: 86400 });
-  assert.equal(signIn(g, { device: 'b' }).ok, true, 'another device is still let in');
+  assert.deepEqual(wrongPassword(g), { ok: false, error: 'wait', seconds: 86400 });
 });
 
-test('locks every sign-in for a day after fifteen wrong passwords, whatever the device claims to be', () => {
-  const { g, wrong, later } = timed();
+test('a stranger without the password cannot lock the owner out, however many devices they claim', () => {
+  const g = timed();
+  for (let i = 0; i < 300; i++) assert.equal(wrongPassword(g, `fake-${i}`).error, 'wrong-sign-in');
+  assert.equal(signIn(g, { device: 'mine' }).ok, true);
+  assert.ok(g.properties.size < 20, 'the store does not grow with them');
+  assert.ok(g.audit().length <= 102, 'nor does the audit');
+});
+
+test('never says whether the password or the code was wrong', () => {
+  const g = timed();
+  assert.deepEqual(wrongPassword(g, 'x'), wrongCode(g, 'y'));
+});
+
+test('locks all sign-ins for a day after five wrong codes with the right password', () => {
+  const g = timed();
   const pass = signIn(g).token;
-  for (let i = 0; i < 14; i++) assert.equal(wrong(`fake-${i}`).error, 'wrong-password');
-  assert.deepEqual(wrong('fake-14'), { ok: false, error: 'locked', seconds: 86400 });
-  assert.equal(signIn(g, { device: 'new' }).error, 'locked');
+  for (let i = 0; i < 4; i++) assert.equal(wrongCode(g, `d${i}`).error, 'wrong-sign-in');
+  assert.deepEqual(wrongCode(g, 'd4'), { ok: false, error: 'locked', seconds: 86400 });
+  assert.equal(signIn(g, { device: 'mine' }).error, 'locked');
+  assert.equal(wrongPassword(g, 'z').error, 'wrong-sign-in', 'a wrong password learns nothing');
   assert.equal(g.post({ action: 'list', token: pass }).ok, true, 'who was signed in stays in');
-  const rows = g.audit().length;
-  for (let i = 0; i < 20; i++) wrong('flood');
-  assert.equal(g.audit().length, rows, 'refused attempts are not recorded');
-  later(86401);
+  assert.ok(g.audit().some(r => /Change your password/.test(r[1])));
+  g.later(86400);
   assert.equal(signIn(g).ok, true);
 });
 
-test('a new password lifts the lock, and signing in says how many wrong ones there were', () => {
-  const { g, wrong } = timed();
-  for (let i = 0; i < 15; i++) wrong(`d${i}`);
+test('a new password lifts the lock, and signing in says how many wrong attempts there were', () => {
+  const g = timed();
+  for (let i = 0; i < 5; i++) wrongCode(g, `d${i}`);
   g.properties.set('PASSWORD', 'a-new-long-password');
-  assert.equal(signIn(g, { password: 'a-new-long-password' }).missed, 15);
+  assert.equal(signIn(g, { password: 'a-new-long-password' }).missed, 5);
   assert.equal(signIn(g, { password: 'a-new-long-password' }).missed, 0);
+});
+
+test('a code that has been used is not accepted again, and is not counted as a wrong one', () => {
+  const g = timed();
+  g.later(30);
+  const body = { action: 'login', password: PASSWORD, code: g.code() };
+  assert.equal(g.post(body).ok, true);
+  assert.equal(g.post(body).error, 'code-used');
+  assert.equal(signIn(g).missed, 0);
 });
 
 test('records sign-ins in their own tab, never as a formula, and leaves the links alone', () => {
@@ -89,13 +115,14 @@ test('records sign-ins in their own tab, never as a formula, and leaves the link
 });
 
 test('keeps the last 500 records', () => {
-  const g = google();
+  const g = timed();
   for (let i = 0; i < 520; i++) signIn(g);
   assert.equal(g.audit().length, 500);
 });
 
 test('refuses to work with a short password', () => {
   assert.equal(google({ password: 'short' }).post({ action: 'login', password: 'short' }).error, 'no-password-set');
+  assert.equal(google({ secret: '' }).post({ action: 'login', password: PASSWORD }).error, 'no-two-step');
 });
 
 test('changes nothing without a pass, and the password alone is not one', () => {
@@ -105,7 +132,7 @@ test('changes nothing without a pass, and the password alone is not one', () => 
   assert.equal(g.data.length, 0);
 });
 
-test('a pass ends on sign out, on expiry and on a password change, and is not stored as it is', () => {
+test('a pass ends on sign out, on expiry, on a password or key change, and is not stored as it is', () => {
   const a = ready();
   assert.ok(![...a.g.properties.entries()].flat().join(' ').includes(a.token));
   a.g.post({ action: 'logout', token: a.token });
@@ -115,15 +142,19 @@ test('a pass ends on sign out, on expiry and on a password change, and is not st
   b.g.properties.set('PASSWORD', 'a-new-long-password');
   assert.equal(b.add().error, 'signed-out');
 
+  const d = ready();
+  d.g.setUp();
+  assert.equal(d.add().error, 'signed-out');
+
   const c = ready();
   const [key] = [...c.g.properties.keys()].filter(k => k.startsWith('S_'));
-  c.g.properties.set(key, JSON.stringify({ ...JSON.parse(c.g.properties.get(key)), expires: Date.now() - 1 }));
+  c.g.properties.set(key, JSON.stringify({ ...JSON.parse(c.g.properties.get(key)), expires: c.g.now() - 1 }));
   assert.equal(c.add().error, 'signed-out');
 });
 
 test('keeps a longer sign-in only when asked, and no more than ten at once', () => {
-  const g = google();
-  const hours = answer => Math.round((answer.expires - Date.now()) / 3600000);
+  const g = timed();
+  const hours = answer => Math.round((answer.expires - g.now()) / 3600000);
   assert.equal(hours(signIn(g)), 12);
   assert.equal(hours(signIn(g, { keep: true })), 168);
   for (let i = 0; i < 15; i++) signIn(g);

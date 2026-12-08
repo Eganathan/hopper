@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { google } from './google.mjs';
+
+const at = (seconds, secret) => google({ secret, clock: () => seconds * 1000 });
+
+test('gives the codes in the standard (RFC 6238, SHA-1, last six digits)', () => {
+  const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'; // "12345678901234567890"
+  for (const [seconds, code] of [[59, '287082'], [1111111109, '081804'], [1234567890, '005924'], [2000000000, '279037']])
+    assert.equal(at(seconds, secret).code(), code, String(seconds));
+});
+
+test('accepts the code now and either side of it, once each', () => {
+  const g = at(1_700_000_000);
+  assert.equal(g.check(g.code(-2)), 'wrong');
+  assert.equal(g.check(g.code(2)), 'wrong');
+  assert.equal(g.check(g.code(-1)), 'ok');
+  assert.equal(g.check(g.code(-1)), 'used');
+  assert.equal(g.check(g.code(0).replace(/(...)/, '$1 ')), 'ok', 'spaces are allowed');
+  assert.equal(g.check(g.code(1)), 'ok');
+  assert.equal(g.check(g.code(0)), 'used', 'an older code cannot follow a newer one');
+  for (const bad of ['', '12345', 'abcdef', undefined]) assert.equal(g.check(bad), 'wrong');
+});
+
+test('setting up makes a new key that an authenticator app can take, and shows it', () => {
+  const g = google({ secret: '' });
+  assert.equal(g.check('000000'), 'wrong');
+  g.setUp();
+  const secret = g.properties.get('TOTP_SECRET');
+  assert.match(secret, /^[A-Z2-7]{32}$/);
+  assert.equal(g.log.at(-1).replaceAll(' ', ''), secret);
+  assert.equal(g.check(g.code()), 'ok');
+  g.setUp();
+  assert.notEqual(g.properties.get('TOTP_SECRET'), secret);
+});

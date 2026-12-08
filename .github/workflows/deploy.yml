@@ -22,7 +22,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - run: node --test tests/script.test.mjs
+      - run: node --test tests/*.test.mjs
       - id: pages
         uses: actions/configure-pages@v5
       - name: Put your script address into the site

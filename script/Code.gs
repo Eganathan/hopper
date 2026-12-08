@@ -1,11 +1,15 @@
 // goto: the Google script behind your short links. Paste this into Extensions > Apps Script of an empty Google Sheet.
-// Set one script property, PASSWORD (12 characters or more), then deploy as a web app. The README has the steps.
+// Add TwoStep.gs beside this file and run setUpTwoStep once. Set one script property, PASSWORD (12 characters or
+// more), then deploy as a web app. The README has the steps.
 // The sheet's columns are: code, address, title, public. A second tab, "audit", records sign-ins.
 
-// Wrong passwords. Per device: from the 5th, a wait of 30 seconds that doubles; at the 10th, a day.
-// A device is only what the browser says it is, so there is also a limit on all of them together, which cannot be dodged.
-var FREE_TRIES = 5, DEVICE_BLOCK = 10, ALL_BLOCK = 15;
+// Signing in takes the password and a code from your authenticator app.
+// A device that gets either wrong: from the 5th time a wait of 30 seconds that doubles, at the 10th a day.
+// The right password with wrong codes, 5 times, means someone knows the password: all sign-ins stop for a day.
+// Someone without the password can therefore never lock you out.
+var FREE_TRIES = 5, DEVICE_BLOCK = 10, CODE_BLOCK = 5;
 var FIRST_WAIT = 30 * 1000, DAY = 24 * 3600 * 1000;
+var DEVICES_REMEMBERED = 20, FAILURES_RECORDED_A_DAY = 100; // so that a flood fills neither the store nor the audit
 var AUDIT_ROWS = 500;
 var RESERVED = ['admin'];
 var CODE = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -78,31 +82,39 @@ function login(body) {
     var store = PropertiesService.getScriptProperties();
     var password = store.getProperty('PASSWORD') || '';
     if (password.length < 12) return reply({ ok: false, error: 'no-password-set' });
+    if (!twoStepIsSetUp()) return reply({ ok: false, error: 'no-two-step' });
 
-    var now = Date.now(), mark = digest(password);
+    var now = Date.now(), mark = credentialMark();
     var guard = JSON.parse(store.getProperty('GUARD') || 'null');
-    // A new password, or a quiet day, starts the counting again.
-    if (!guard || guard.password !== mark || (now > guard.until && now - guard.last > DAY)) {
-      guard = { password: mark, fails: 0, until: 0, last: now, devices: {} };
+    // A new password or key, or a quiet day, starts the counting again.
+    if (!guard || guard.mark !== mark || (now > guard.until && now - guard.last > DAY)) {
+      guard = { mark: mark, wrongCodes: 0, until: 0, last: now, recorded: 0, devices: {} };
     }
     var id = digest(clean(body.device, 60) || 'unknown').replace(/[^A-Za-z0-9]/g, '').slice(0, 8);
     var device = guard.devices[id] || { fails: 0, until: 0 };
     // While waiting, nothing is checked or recorded, so asking again and again gains nothing.
-    if (guard.until > now) return refuse('locked', guard.until - now);
     if (device.until > now) return refuse('wait', device.until - now);
 
-    if (typeof body.password !== 'string' || digest(body.password) !== mark) {
-      guard.fails++; device.fails++; guard.last = now;
+    var passwordRight = typeof body.password === 'string' && digest(body.password) === digest(password);
+    if (passwordRight && guard.until > now) return refuse('locked', guard.until - now);
+    var code = passwordRight ? twoStepCheck(body.code) : 'wrong';
+    if (code === 'used') return reply({ ok: false, error: 'code-used' });
+
+    if (code !== 'ok') {
+      device.fails++; device.seen = now; guard.last = now;
       if (device.fails >= DEVICE_BLOCK) device.until = now + DAY;
       else if (device.fails >= FREE_TRIES) device.until = now + FIRST_WAIT * Math.pow(2, device.fails - FREE_TRIES);
-      if (guard.fails >= ALL_BLOCK) guard.until = now + DAY;
+      if (passwordRight && ++guard.wrongCodes >= CODE_BLOCK) guard.until = now + DAY;
       guard.devices[id] = device;
+      forgetOldDevices(guard);
+      var what = !passwordRight ? 'wrong password' : guard.until > now ? 'RIGHT password, wrong code: sign-ins locked for a day. Change your password.' : 'right password, wrong code';
+      if (passwordRight || guard.recorded++ < FAILURES_RECORDED_A_DAY) audit(what, id, body.agent);
       store.setProperty('GUARD', JSON.stringify(guard));
       store.setProperty('MISSED', String(Number(store.getProperty('MISSED') || 0) + 1));
-      audit(guard.until > now ? 'wrong password: all sign-ins locked for a day' : device.fails >= DEVICE_BLOCK ? 'wrong password: device blocked for a day' : 'wrong password', id, body.agent);
-      if (guard.until > now) return refuse('locked', guard.until - now);
+      // The answer never says which of the two was wrong.
+      if (passwordRight && guard.until > now) return refuse('locked', guard.until - now);
       if (device.until > now) return refuse('wait', device.until - now);
-      return reply({ ok: false, error: 'wrong-password' });
+      return reply({ ok: false, error: 'wrong-sign-in' });
     }
 
     var missed = Number(store.getProperty('MISSED') || 0);
@@ -111,12 +123,22 @@ function login(body) {
     var token = Utilities.getUuid() + Utilities.getUuid();
     var expires = now + (body.keep === true ? HOURS_KEPT : HOURS_SHORT) * 3600000;
     tidySessions(store);
-    store.setProperty(sessionKey(token), JSON.stringify({ expires: expires, password: mark }));
+    store.setProperty(sessionKey(token), JSON.stringify({ expires: expires, mark: mark }));
     audit('signed in', id, body.agent);
     return reply({ ok: true, token: token, expires: expires, missed: missed });
   } finally {
     lock.releaseLock();
   }
+}
+
+// Changes when the password or the authenticator key does, which ends every sign-in and lifts any lock.
+function credentialMark() {
+  return digest((PropertiesService.getScriptProperties().getProperty('PASSWORD') || '') + '\n' + twoStepSecret());
+}
+
+function forgetOldDevices(guard) {
+  var ids = Object.keys(guard.devices).sort(function (a, b) { return guard.devices[b].seen - guard.devices[a].seen; });
+  ids.slice(DEVICES_REMEMBERED).forEach(function (id) { delete guard.devices[id]; });
 }
 
 function refuse(error, milliseconds) {
@@ -139,14 +161,14 @@ function clean(value, length) {
   return String(value || '').replace(/[^A-Za-z0-9 ._-]/g, '').replace(/^[-. ]+/, '').slice(0, length);
 }
 
-// A pass is good until it expires, and stops working as soon as the password changes. Only its fingerprint is stored.
+// A pass is good until it expires, and stops working as soon as the password or key changes. Only its fingerprint is stored.
 function signedIn(token) {
   if (typeof token !== 'string' || token.length < 32) return false;
   var store = PropertiesService.getScriptProperties();
   var saved = store.getProperty(sessionKey(token));
   if (!saved) return false;
   var session = JSON.parse(saved);
-  return session.expires > Date.now() && session.password === digest(store.getProperty('PASSWORD') || '');
+  return session.expires > Date.now() && session.mark === credentialMark();
 }
 
 function tidySessions(store) {

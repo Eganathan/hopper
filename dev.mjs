@@ -11,6 +11,8 @@ const store = new URL('.dev-links.json', import.meta.url);
 const sample = [['code', 'address', 'title', 'public'], ['github', 'https://github.com/Eganathan', 'My code', true], ['home', 'https://eknath.dev', '', false]];
 const values = await readFile(store, 'utf8').then(JSON.parse).catch(() => sample);
 const script = google({ password, values });
+// `node dev.mjs code` prints the code the imitation expects right now.
+if (process.argv[2] === 'code') { console.log(script.code()); process.exit(0); }
 
 const page = async name => (await readFile(new URL(`site/${name}`, import.meta.url), 'utf8')).replaceAll('__SCRIPT_URL__', real || '/_script').replaceAll('__BASE__', '/');
 
@@ -28,4 +30,4 @@ http.createServer(async (req, res) => {
   if (url.pathname === '/admin/') return send(200, 'text/html; charset=utf-8', await page('admin/index.html'));
   // As on GitHub Pages: any other address gets the 404 page, which is the same page as the home page.
   send(url.pathname === '/' ? 200 : 404, 'text/html; charset=utf-8', await page('index.html'));
-}).listen(port, '127.0.0.1', () => console.log(`goto: http://localhost:${port}/   add links: http://localhost:${port}/admin/   ${real ? 'using your Google script' : `password: ${password}`}`));
+}).listen(port, '127.0.0.1', () => console.log(`goto: http://localhost:${port}/   add links: http://localhost:${port}/admin/   ${real ? 'using your Google script' : `password: ${password}   code: run "node dev.mjs code"`}`));

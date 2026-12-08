@@ -47,6 +47,7 @@
       <p>To add and change your short links.</p>
       <form id="login" class="card">
         <label>Password<input id="password" type="password" autocomplete="current-password" required></label>
+        <label>Code <small>6 digits from your authenticator app</small><input id="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required></label>
         <label class="tick"><input id="show" type="checkbox"> Show password</label>
         <label class="tick"><input id="keep" type="checkbox"> Keep me signed in on this device for 7 days</label>
         <button>Sign in</button>
@@ -77,7 +78,8 @@
     const $ = id => document.getElementById(id);
     const form = $('add'), f = form.elements, password = $('password'), result = $('result');
     const WHY = {
-      'wrong-password': 'Wrong password.', 'no-password-set': 'The script has no password of 12 characters or more. See the README.',
+      'wrong-sign-in': 'Wrong password or code.', 'code-used': 'That code has been used. Wait for the next one in your app.',
+      'no-two-step': 'Two-step sign-in is not set up. Run setUpTwoStep in the Apps Script editor.', 'no-password-set': 'The script has no password of 12 characters or more. See the README.',
       'bad-code': 'That code cannot be used. Use letters, numbers and dashes, and not “admin”.', 'bad-url': 'The address must start with http:// or https://.',
       'not-found': 'That link is already gone.', 'bad-request': 'Your Google script is an older version. Paste Code.gs again and deploy a new version.',
       'signed-out': 'Your sign-in has ended. Sign in again.',
@@ -85,8 +87,8 @@
     const why = answer => WHY[answer.error] || 'That did not work. Try again.';
     const span = s => (s >= 3600 ? `${Math.ceil(s / 3600)} hours` : s >= 90 ? `${Math.ceil(s / 60)} minutes` : `${s} seconds`);
     const refused = answer => (answer.error === 'locked'
-      ? `Sign-in is locked for ${span(answer.seconds)} after too many wrong passwords. If this was not you, change your password in the Google script; that also unlocks it.`
-      : `Too many wrong passwords on this device. Try again in ${span(answer.seconds)}. If this was not you, change your password in the Google script.`);
+      ? `Sign-in is locked for ${span(answer.seconds)}: your password was entered with wrong codes. If that was not you, change your password in the Google script now. Changing it also unlocks.`
+      : `Too many wrong attempts on this device. Try again in ${span(answer.seconds)}.`);
 
     // A random name for this browser, so waits and blocks can be per device. It identifies nothing else.
     const device = () => {
@@ -212,11 +214,12 @@
       let signedIn = false, waiting = null;
       await busy('Signing in…', async () => {
         const keep = $('keep').checked;
-        const answer = await send({ action: 'login', password: password.value, keep, device: device(), agent: agent() });
+        const answer = await send({ action: 'login', password: password.value, code: $('otp').value, keep, device: device(), agent: agent() });
+        $('otp').value = ''; // a code is good once
         if (answer.error === 'wait' || answer.error === 'locked') return void (waiting = answer);
         if (!answer.ok) return void say(why(answer));
         $('warning').hidden = !answer.missed;
-        $('warning').textContent = answer.missed ? `${answer.missed} wrong password${answer.missed === 1 ? ' was' : 's were'} tried since you last signed in. If that was not you, change your password in the Google script. The “audit” tab of your sheet has the times.` : '';
+        $('warning').textContent = answer.missed ? `${answer.missed} wrong sign-in attempt${answer.missed === 1 ? '' : 's'} since you last signed in. If that was not you, look at the “audit” tab of your sheet. If it shows “right password”, change your password.` : '';
         remember({ token: answer.token }, keep);
         password.value = ''; password.type = 'password'; $('show').checked = false;
         show(true); signedIn = true;
