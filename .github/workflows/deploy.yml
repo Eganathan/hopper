@@ -29,15 +29,23 @@ jobs:
         env:
           SCRIPT_URL: ${{ vars.SCRIPT_URL }}
           ADMIN_URL: ${{ vars.ADMIN_URL }}
+          OWNER_NAME: ${{ vars.OWNER_NAME }}
+          HOME_URL: ${{ vars.HOME_URL }}
+          THEME_SHARE: ${{ vars.THEME_SHARE }}
           BASE: ${{ steps.pages.outputs.base_path }}
         run: |
           node -e '
             const fs = require("fs"), url = process.env.SCRIPT_URL || "", admin = process.env.ADMIN_URL || "";
             for (const [name, value] of [["SCRIPT_URL", url], ["ADMIN_URL", admin]]) if (value && !/^https:\/\/script\.google\.com\/[\w\/.-]+$/.test(value)) throw new Error(name + " is not a Google script address");
             if (!url) console.log("::warning::SCRIPT_URL is not set; the site will say it is not set up.");
+            const text = v => v.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+            const owner = text(process.env.OWNER_NAME || ""), home = process.env.HOME_URL || "";
+            if (home && !/^https:\/\/[^"<> ]+$/.test(home)) throw new Error("HOME_URL must be an https address");
+            const share = process.env.THEME_SHARE || "";
+            if (share && !/^[A-Za-z0-9_-]+@[a-z0-9.-]+$/.test(share)) throw new Error("THEME_SHARE must look like name@example.com");
             fs.cpSync("site", "_site", { recursive: true });
             for (const file of ["_site/index.html", "_site/admin/index.html"])
-              fs.writeFileSync(file, fs.readFileSync(file, "utf8").replaceAll("__SCRIPT_URL__", url).replaceAll("__ADMIN_URL__", admin).replaceAll("__BASE__", (process.env.BASE || "") + "/"));
+              fs.writeFileSync(file, fs.readFileSync(file, "utf8").replaceAll("__SCRIPT_URL__", url).replaceAll("__ADMIN_URL__", admin).replaceAll("__OWNER__", owner).replaceAll("__HOME__", text(home)).replaceAll("__THEME_SHARE__", share).replaceAll("__BASE__", (process.env.BASE || "") + "/"));
             fs.copyFileSync("_site/index.html", "_site/404.html");
           '
       - name: Add your theme

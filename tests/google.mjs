@@ -26,6 +26,7 @@ export function google({ caller = OWNER, values = [], properties: initial = {}, 
   });
   const tabs = [tab('Sheet1', data)];
   const book = {
+    getUrl: () => 'https://docs.google.com/spreadsheets/d/example',
     getSheets: () => [...tabs],
     getSheetByName: name => tabs.find(t => t.getName() === name) ?? null,
     insertSheet: (name, at) => { const t = tab(name, []); tabs.splice(at, 0, t); return t; },

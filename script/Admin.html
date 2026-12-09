@@ -3,15 +3,24 @@
 <head>
   <base target="_top">
   <meta charset="utf-8">
+  <script>
+    function chosenTheme() {
+      var own = null;
+      try { own = localStorage.getItem('hopper-theme'); } catch (e) {}
+      return own === 'light' || own === 'dark' ? own : (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    }
+    document.documentElement.setAttribute('data-theme', chosenTheme());
+  </script>
   <style>
 :root {
-  color-scheme:light dark;
+  color-scheme:light;
   --bg:#f6f6f7; --panel:#fff; --text:#1c1c1f; --muted:#62626b; --border:#e0e0e4; --edge:#82828c; --soft:#eeeef1;
   --accent:#2f5fb3; --fill:#2f5fb3; --danger:#b3261e;
   --body:system-ui,-apple-system,"Segoe UI",sans-serif; --display:var(--body);
 }
-@media (prefers-color-scheme:dark) {
-  :root { --bg:#121214; --panel:#1c1c20; --text:#ececef; --muted:#a8a8b2; --border:#303036; --edge:#70707c; --soft:#26262c; --accent:#8fb2f0; --fill:#3a6bc2; --danger:#f0716f }
+:root[data-theme=dark] {
+  color-scheme:dark;
+  --bg:#121214; --panel:#1c1c20; --text:#ececef; --muted:#a8a8b2; --border:#303036; --edge:#70707c; --soft:#26262c; --accent:#8fb2f0; --fill:#3a6bc2; --danger:#f0716f;
 }
 * { box-sizing:border-box }
 body { margin:0; min-height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font:15px/1.6 var(--body) }
@@ -78,22 +87,74 @@ a.item:hover { border-color:var(--accent) }
 .note { margin-top:18px; min-height:1.6em; color:var(--muted); overflow-wrap:anywhere }
 .warn { margin-top:20px; padding:12px 16px; border:1px solid var(--warn); border-radius:12px; background:var(--panel); font-size:14px }
 
-.waiting { text-align:center }
-.waiting .spin { margin:0 auto 22px }
-.spin, .dot { border-radius:50%; animation:spin .8s linear infinite }
-.spin { width:40px; height:40px; border:3px solid var(--border); border-top-color:var(--accent) }
-.dot { display:inline-block; width:14px; height:14px; margin-right:8px; vertical-align:-2px; border:2px solid currentColor; border-right-color:transparent }
+/* Waiting: a dot hops across three stones while the link is looked up. */
+main.waiting { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px 0 15vh }
+.hop { position:relative; display:flex; justify-content:space-between; width:190px; height:96px; align-items:flex-end; margin-bottom:28px }
+.pad { width:46px; height:8px; border-radius:99px; background:var(--border); animation:pad 2.4s ease-in-out infinite }
+.pad:nth-of-type(3) { animation-delay:.8s } .pad:nth-of-type(4) { animation-delay:1.6s }
+.ball { position:absolute; left:12px; bottom:9px; width:22px; height:22px; border-radius:50%; background:var(--accent); box-shadow:0 0 24px color-mix(in srgb, var(--accent) 55%, transparent); animation:hop 2.4s cubic-bezier(.45,0,.55,1) infinite }
+@keyframes hop {
+  0%, 8% { transform:translate(0,0) scale(1.15,.85) } 20% { transform:translate(36px,-58px) } 33%, 41% { transform:translate(72px,0) scale(1.15,.85) }
+  53% { transform:translate(108px,-58px) } 66%, 74% { transform:translate(144px,0) scale(1.15,.85) } 87% { transform:translate(72px,-76px) } 100% { transform:translate(0,0) scale(1.15,.85) }
+}
+@keyframes pad { 0%, 12% { background:var(--accent); transform:translateY(2px) } 28%, 100% { background:var(--border); transform:none } }
+.chip { margin-bottom:16px; padding:6px 18px; border:1px solid var(--border); border-radius:99px; background:var(--panel); color:var(--accent); font:700 1.35rem var(--display); letter-spacing:-.02em; overflow-wrap:anywhere; max-width:100% }
+main.waiting .lead { margin-bottom:0 }
+main:not(.waiting) > * { animation:rise .35s ease both }
+@keyframes rise { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:none } }
+.list li { animation:rise .35s ease both } .list li:nth-child(2) { animation-delay:.05s } .list li:nth-child(3) { animation-delay:.1s } .list li:nth-child(n+4) { animation-delay:.15s }
+a.item { transition:border-color .15s ease, transform .15s ease }
+a.item:hover { transform:translateY(-2px) }
+.dot { display:inline-block; width:14px; height:14px; margin-right:8px; vertical-align:-2px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin .8s linear infinite }
 @keyframes spin { to { transform:rotate(360deg) } }
-@media (prefers-reduced-motion:reduce) { .spin, .dot { animation:none } }
+@media (prefers-reduced-motion:reduce) { .ball, .pad, .dot, main > *, .list li { animation:none !important } a.item { transition:none } a.item:hover { transform:none } .ball { left:84px } }
+/* header links, footer, and the parts under the home page */
+.mode { display:grid; place-items:center; width:32px; height:32px; padding:0; border:1px solid var(--border); border-radius:50%; background:transparent; color:var(--text); cursor:pointer }
+.mode:hover { border-color:var(--accent) }
+.mode svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+.mode .moon, :root[data-theme=light] .mode .sun { display:none }
+:root[data-theme=light] .mode .moon { display:block }
+.top nav { align-items:center }
+.top nav { display:flex; gap:20px; font-size:14px; font-weight:500 }
+.top nav a, .foot a { color:var(--muted); text-decoration:none }
+.top nav a:hover, .foot a:hover { color:var(--accent) }
+.foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 20px; width:min(680px, calc(100% - 40px)); margin:0 auto; padding:20px 0 28px; border-top:1px solid var(--border); color:var(--muted); font-size:13px }
+.owner:empty { display:none }
+.hint { margin-top:10px; color:var(--muted); font-size:13px }
+.hint.is-wrong { color:var(--danger) }
+.go .address input:not([type=checkbox]) { height:52px; font-size:18px }
+.go .address .prefix { font-size:18px }
+.go .btn-primary { height:54px; padding:0 30px }
+.entry { display:flex; align-items:stretch; gap:8px }
+.entry a.item { flex:1; min-width:0 }
+.entry .btn { height:auto; min-width:66px; border-radius:12px }
+.what { display:grid; min-width:0 }
+.facts { display:grid; gap:12px; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)) }
+.facts > div { padding:16px; border:1px solid var(--border); border-radius:12px }
+.facts h3 { margin:0 0 4px; font-size:14px }
+.facts p { color:var(--muted); font-size:13px }
+.own { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; margin-top:28px; padding:22px; border:1px solid var(--border); border-radius:12px; background:var(--panel) }
+.own p { margin-top:4px; color:var(--muted); font-size:14px }
+.own-actions { display:flex; flex-wrap:wrap; gap:10px }
+.own-actions .btn-primary { height:36px; padding:0 18px; font-size:13px }
+body.is-hopping .top nav, body.is-hopping .foot { display:none }
+
 @media (max-width:560px) {
+  .go .address .prefix { display:none }
+  .go .address input:not([type=checkbox]) { padding-left:14px }
   main { padding:36px 0 56px }
   .pair { grid-template-columns:1fr }
   .card { padding:18px }
 }
+.suggest { justify-self:start; margin-top:-8px }
+#filter { margin-bottom:12px }
   </style>
 </head>
 <body>
-  <header class="top"><span class="brand">hopper<span aria-hidden="true">.</span></span></header>
+  <header class="top">
+    <span class="brand">hopper<span aria-hidden="true">.</span></span>
+    <nav aria-label="Your links"><a id="view-site" target="_blank" rel="noopener" hidden>View site ↗</a><a id="view-sheet" target="_blank" rel="noopener" hidden>Open sheet ↗</a><button type="button" class="mode" id="mode"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8.5 8.5 0 0 1 10 4a8.5 8.5 0 1 0 10 10Z"/></svg></button></nav>
+  </header>
   <main>
     <h1>Your links</h1>
     <div class="section-title"><h2 id="form-title">Add a link</h2></div>
@@ -101,6 +162,7 @@ a.item:hover { border-color:var(--accent) }
       <label><span>Short code <small>· letters, numbers and dashes</small></span>
         <span class="address"><span class="prefix" id="prefix" aria-hidden="true">/</span><input name="code" autocapitalize="off" spellcheck="false" autocomplete="off" pattern="[A-Za-z0-9][A-Za-z0-9\-]{0,39}" required></span>
       </label>
+      <button type="button" class="btn btn-sm suggest" id="suggest">Suggest a hard-to-guess code</button>
       <label>Goes to<input name="url" type="url" placeholder="https://" required></label>
       <label><span>Title <small>· optional, shown on the home page</small></span><input name="title" maxlength="120"></label>
       <div class="row">
@@ -109,7 +171,7 @@ a.item:hover { border-color:var(--accent) }
       </div>
     </form>
     <p class="note" id="result" role="status"></p>
-    <section id="links" hidden><div class="section-title"><h2>Saved</h2><small id="count"></small></div><div class="list" id="rows"></div></section>
+    <section id="links" hidden><div class="section-title"><h2>Saved</h2><small id="count"></small></div><input id="filter" type="search" placeholder="Filter your links…" aria-label="Filter your links" autocomplete="off"><div class="list" id="rows"></div></section>
   </main>
   <script>
     var $ = function (id) { return document.getElementById(id); };
@@ -160,7 +222,11 @@ a.item:hover { border-color:var(--accent) }
     function draw() {
       $('links').hidden = false;
       $('count').textContent = links.length + (links.length === 1 ? ' link' : ' links');
-      $('rows').replaceChildren.apply($('rows'), links.length ? links.map(function (link) {
+      var words = $('filter').value.toLowerCase().split(/\s+/).filter(Boolean);
+      var shown = links.slice().sort(function (a, b) { return a.code.localeCompare(b.code); }).filter(function (l) {
+        return words.every(function (w) { return (l.code + ' ' + l.title + ' ' + l.url).toLowerCase().indexOf(w) >= 0; });
+      });
+      $('rows').replaceChildren.apply($('rows'), shown.length ? shown.map(function (link) {
         var row = el('div', 'item'), head = el('div', 'head'), actions = el('div', 'actions');
         head.append(el('span', 'code', '/' + link.code));
         if (link.title) head.append(el('b', '', link.title));
@@ -177,7 +243,7 @@ a.item:hover { border-color:var(--accent) }
         if (site) { var open = el('a', 'btn btn-sm', 'Open'); open.href = short(link.code) + '?fresh'; open.target = '_blank'; open.rel = 'noreferrer'; actions.append(open); }
         row.append(head, el('div', 'target', link.url), actions);
         return row;
-      }) : [el('p', 'empty', 'No links yet. Add your first one above.')]);
+      }) : [el('p', 'empty', links.length ? 'Nothing matches that.' : 'No links yet. Add your first one above.')]);
     }
 
     function edit(link) {
@@ -220,10 +286,30 @@ a.item:hover { border-color:var(--accent) }
       var code = f.code.value.trim().toLowerCase();
       save({ code: code, url: f.url.value.trim(), title: f.title.value.trim(), public: f.public.checked, replace: editing === code });
     });
+    function paint(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      $('mode').setAttribute('aria-label', 'Switch to ' + (theme === 'dark' ? 'light' : 'dark') + ' theme');
+    }
+    paint(chosenTheme());
+    $('mode').addEventListener('click', function () {
+      var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('hopper-theme', next); } catch (e) {}
+      paint(next);
+    });
+    $('filter').addEventListener('input', draw);
+    // Seven characters without the look-alikes (0 o 1 l i), from the browser's secure random numbers.
+    $('suggest').addEventListener('click', function () {
+      if (f.code.readOnly) return;
+      var letters = 'abcdefghjkmnpqrstuvwxyz23456789';
+      f.code.value = Array.from(crypto.getRandomValues(new Uint8Array(7)), function (n) { return letters[n % letters.length]; }).join('');
+      f.url.focus();
+    });
     $('cancel').addEventListener('click', function () { edit(null); say(''); });
 
     call('Fetching your links…', 'listLinks', null, function (answer) {
       links = answer.links; site = answer.site;
+      if (site) { $('view-site').href = site; $('view-site').hidden = false; }
+      if (answer.sheet) { $('view-sheet').href = answer.sheet; $('view-sheet').hidden = false; }
       if (site) $('prefix').textContent = site.replace(/^https?:\/\//, '').replace(/\/?$/, '/');
       draw(); say('');
     });

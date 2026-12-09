@@ -86,7 +86,9 @@ To change the script, paste the new files, then **Deploy → Manage deployments 
 
 ## Make it yours
 
-Colours are at the top of `site/style.css`. To keep your look apart from the code, put it in a stylesheet of its own and add its address as the `THEME_URL` variable: publishing adds it after the plain one.
+To name yourself in the footer, add the `OWNER_NAME` variable, and `HOME_URL` for where the name links to.
+
+Colours are at the top of `site/style.css`, once for light and once for dark (`:root[data-theme=dark]`). To keep your look apart from the code, put it in a stylesheet of its own and add its address as the `THEME_URL` variable: publishing adds it after the plain one.
 
 The **QR** button in the admin page opens [tools.eknath.dev](https://tools.eknath.dev/tools/barcode/) with your short link after the `#`, which browsers do not send to a server. Change `QR` in `script/Admin.html` to use another.
 

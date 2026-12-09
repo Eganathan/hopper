@@ -31,23 +31,70 @@
     if (known && safe(known.url) && Date.now() - known.at < KEEP) { leaving = true; location.replace(known.url); }
     else if (path && READY) { early = ask(`code=${encodeURIComponent(path)}`); early.catch(() => {}); }
   </script>
+  <script>
+    // Light or dark: your last choice here, else the device's. SHARED ("name@domain", optional) is a cookie that other
+    // sites on the same domain use for the same choice.
+    const SHARED = '__THEME_SHARE__';
+    const [COOKIE, DOMAIN] = SHARED.includes('@') && !SHARED.startsWith('__') ? SHARED.split('@') : ['', ''];
+    const chosen = () => {
+      const cookie = COOKIE && document.cookie.split('; ').find(c => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
+      let own = null;
+      try { own = localStorage.getItem('hopper-theme'); } catch { /* storage off */ }
+      return [cookie, own].find(v => v === 'light' || v === 'dark') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    };
+    const paint = theme => {
+      document.documentElement.dataset.theme = theme;
+      document.getElementById('mode')?.setAttribute('aria-label', `Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`);
+    };
+    paint(chosen());
+    addEventListener('DOMContentLoaded', () => {
+      paint(chosen());
+      document.getElementById('mode')?.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        try { localStorage.setItem('hopper-theme', next); } catch { /* storage off */ }
+        if (COOKIE) document.cookie = `${COOKIE}=${next}; Domain=${DOMAIN}; Path=/; Max-Age=31536000; SameSite=Lax; Secure`;
+        paint(next);
+      });
+    });
+    addEventListener('pageshow', () => paint(chosen()));
+  </script>
   <link rel="stylesheet" href="__BASE__style.css">
 </head>
 <body>
-  <header class="top"><a class="brand" href="__BASE__">hopper<span aria-hidden="true">.</span></a></header>
+  <header class="top">
+    <a class="brand" href="__BASE__">hopper<span aria-hidden="true">.</span></a>
+    <nav aria-label="Site"><a href="__BASE__admin/">Admin</a><a href="https://github.com/Eganathan/hopper" target="_blank" rel="noopener">GitHub ↗</a><button type="button" class="mode" id="mode"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8.5 8.5 0 0 1 10 4a8.5 8.5 0 1 0 10 10Z"/></svg></button></nav>
+  </header>
   <main id="page">
     <div class="hop" id="hop" aria-hidden="true" hidden><span class="ball"></span><span class="pad"></span><span class="pad"></span><span class="pad"></span></div>
     <p class="chip" id="chip" hidden></p>
     <h1 id="heading">Where to?</h1>
     <p class="lead" id="line" role="status">Type the code you were given.</p>
-    <form id="go" class="go" hidden>
-      <div class="address"><span class="prefix" id="prefix" aria-hidden="true">/</span><input id="code" aria-label="Code" placeholder="code" autocomplete="off" autocapitalize="off" spellcheck="false" required></div>
+    <form id="go" class="go" hidden novalidate>
+      <div class="address"><span class="prefix" id="prefix" aria-hidden="true">/</span><input id="code" aria-label="Code" aria-describedby="hint" placeholder="code" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"></div>
       <button class="btn btn-primary">Go</button>
     </form>
+    <p class="hint" id="hint" role="status">Letters, numbers and dashes. Pasting a whole short link works too.</p>
     <p class="note" id="loading" hidden><span class="dot" aria-hidden="true"></span>Loading public links…</p>
-    <section id="public" hidden><div class="section-title"><h2>Public links</h2></div><ul class="list"></ul></section>
+    <section id="public" hidden><div class="section-title"><h2>Public links</h2><small id="count"></small></div><ul class="list"></ul></section>
+    <section id="about" hidden>
+      <div class="section-title"><h2>About these links</h2></div>
+      <div class="facts">
+        <div><h3>One person's links</h3><p>They are added by the owner of this page and nobody else.</p></div>
+        <div><h3>No tracking</h3><p>No counting and no analytics. Your browser remembers links it opened and your theme, nothing more.</p></div>
+        <div><h3>Not private</h3><p>Anyone who knows or guesses a code can follow it.</p></div>
+      </div>
+      <div class="own">
+        <div><h2>Want your own?</h2><p>Short links on your site, kept in your Google Sheet. Free and open source.</p></div>
+        <div class="own-actions"><a class="btn btn-primary" href="https://github.com/Eganathan/hopper/generate" target="_blank" rel="noopener">Use this template</a><a class="btn" href="https://github.com/Eganathan/hopper#set-up-your-own" target="_blank" rel="noopener">Setup guide</a></div>
+      </div>
+    </section>
     <noscript><p>These short links need JavaScript.</p></noscript>
   </main>
+  <footer class="foot">
+    <p><a class="owner" href="__HOME__">__OWNER__</a></p>
+    <p>Made with <a href="https://github.com/Eganathan/hopper" target="_blank" rel="noopener">Hopper</a> · <a href="https://github.com/Eganathan/hopper#set-up-your-own" target="_blank" rel="noopener">Set up your own</a></p>
+  </footer>
   <script>
     const $ = id => document.getElementById(id);
     const say = (heading, line) => { $('heading').textContent = heading; $('line').textContent = line; };
@@ -58,20 +105,34 @@
       $('hop').hidden = $('chip').hidden = !code;
       $('chip').textContent = code ? `/${code}` : '';
       $('page').className = code ? 'waiting' : '';
+      document.body.classList.toggle('is-hopping', !!code);
+      $('hint').hidden = !!code;
     };
+    const el = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text ?? '' });
     const draw = links => {
-      $('public').querySelector('ul').replaceChildren(...links.filter(l => safe(l.url)).map(link => {
-        const item = document.createElement('li'), a = document.createElement('a'), name = document.createElement('b'), code = document.createElement('span');
-        a.className = 'item'; code.className = 'code'; a.href = link.url; name.textContent = link.title || link.code; code.textContent = `/${link.code}`;
-        a.append(name, code); item.append(a);
+      const shown = links.filter(l => safe(l.url));
+      $('count').textContent = `${shown.length} link${shown.length === 1 ? '' : 's'}`;
+      $('public').querySelector('ul').replaceChildren(...shown.map(link => {
+        const item = el('li', 'entry'), a = el('a', 'item'), text = el('span', 'what'), copy = el('button', 'btn btn-sm', 'Copy');
+        a.href = link.url;
+        text.append(el('b', '', link.title || link.code), el('span', 'target', new URL(link.url).hostname));
+        a.append(text, el('span', 'code', `/${link.code}`));
+        copy.type = 'button';
+        copy.setAttribute('aria-label', `Copy the short link ${link.code}`);
+        copy.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(new URL(BASE + link.code, location.origin).href); copy.textContent = 'Copied'; }
+          catch { copy.textContent = 'Failed'; }
+          setTimeout(() => { copy.textContent = 'Copy'; }, 1600);
+        });
+        item.append(a, copy);
         return item;
       }));
-      $('public').hidden = !$('public').querySelector('li');
+      $('public').hidden = !shown.length;
     };
 
     // The saved list shows at once; Google is then asked, and the page updates if anything changed.
     const showHome = async () => {
-      $('go').hidden = false;
+      $('go').hidden = $('about').hidden = false;
       const before = read('hopper-list');
       if (before) draw(before.links);
       $('loading').hidden = !!before;
@@ -109,11 +170,18 @@
     // The address in front of the box, left out where there is no room for it.
     $('prefix').textContent = matchMedia('(min-width: 420px)').matches ? location.host + BASE : '/';
 
+    // A code, however it arrived: typed, with a slash, or as the whole short link pasted in.
+    const codeFrom = text => text.trim().replace(/[?#].*$/, '').replace(/\/+$/, '').split('/').pop().toLowerCase();
     $('go').addEventListener('submit', event => {
       event.preventDefault();
-      const code = $('code').value.trim().toLowerCase();
-      if (code) location.href = BASE + encodeURIComponent(code);
+      const code = codeFrom($('code').value);
+      if (/^[a-z0-9][a-z0-9-]{0,39}$/.test(code)) return void (location.href = BASE + code);
+      $('hint').textContent = code ? 'That is not a code. Use letters, numbers and dashes.' : 'Type a code first.';
+      $('hint').classList.add('is-wrong');
+      $('code').focus();
     });
+    $('code').addEventListener('input', () => { $('hint').classList.remove('is-wrong'); $('hint').textContent = 'Letters, numbers and dashes. Pasting a whole short link works too.'; });
+    if (!path && matchMedia('(pointer: fine)').matches) setTimeout(() => $('code').focus(), 0);
 
     if (leaving) { /* already on the way */ }
     else if (!READY) say('Not set up yet', 'Add your script address as the SCRIPT_URL variable, then publish again. See the README.');

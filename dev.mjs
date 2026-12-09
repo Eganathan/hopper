@@ -13,7 +13,7 @@ const values = await readFile(store, 'utf8').then(JSON.parse).catch(() => sample
 const script = google({ values, properties: { SITE_URL: `http://localhost:${port}/` } });
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
-const page = async name => (await read(`site/${name}`)).replaceAll('__SCRIPT_URL__', real || '/_script').replaceAll('__ADMIN_URL__', admin || '/_admin').replaceAll('__BASE__', '/');
+const page = async name => (await read(`site/${name}`)).replaceAll('__SCRIPT_URL__', real || '/_script').replaceAll('__ADMIN_URL__', admin || '/_admin').replaceAll('__BASE__', '/').replaceAll('__OWNER__', process.env.OWNER_NAME || '').replaceAll('__HOME__', process.env.HOME_URL || '').replaceAll('__THEME_SHARE__', process.env.THEME_SHARE || '');
 // In place of google.script.run: the same function names, sent to this server.
 const shim = `<script>window.google={script:{get run(){let ok=()=>{},bad=()=>{};const r=new Proxy({},{get:(_,n)=>n==='withSuccessHandler'?f=>(ok=f,r):n==='withFailureHandler'?f=>(bad=f,r):v=>fetch('/_run',{method:'POST',body:JSON.stringify([n,v])}).then(x=>x.json()).then(a=>a.error!==undefined&&a.thrown?bad(new Error(a.error)):ok(a.value))});return r}}}</script>`;
 

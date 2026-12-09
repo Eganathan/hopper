@@ -1,13 +1,14 @@
 /* The look of every Hopper page. Change the colours at the top to make it yours,
    or set the THEME_URL variable to a stylesheet of your own: publishing adds it after this one. */
 :root {
-  color-scheme:light dark;
+  color-scheme:light;
   --bg:#f6f6f7; --panel:#fff; --text:#1c1c1f; --muted:#62626b; --border:#e0e0e4; --edge:#82828c; --soft:#eeeef1;
   --accent:#2f5fb3; --fill:#2f5fb3; --danger:#b3261e;
   --body:system-ui,-apple-system,"Segoe UI",sans-serif; --display:var(--body);
 }
-@media (prefers-color-scheme:dark) {
-  :root { --bg:#121214; --panel:#1c1c20; --text:#ececef; --muted:#a8a8b2; --border:#303036; --edge:#70707c; --soft:#26262c; --accent:#8fb2f0; --fill:#3a6bc2; --danger:#f0716f }
+:root[data-theme=dark] {
+  color-scheme:dark;
+  --bg:#121214; --panel:#1c1c20; --text:#ececef; --muted:#a8a8b2; --border:#303036; --edge:#70707c; --soft:#26262c; --accent:#8fb2f0; --fill:#3a6bc2; --danger:#f0716f;
 }
 * { box-sizing:border-box }
 body { margin:0; min-height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font:15px/1.6 var(--body) }
@@ -95,7 +96,40 @@ a.item:hover { transform:translateY(-2px) }
 .dot { display:inline-block; width:14px; height:14px; margin-right:8px; vertical-align:-2px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin .8s linear infinite }
 @keyframes spin { to { transform:rotate(360deg) } }
 @media (prefers-reduced-motion:reduce) { .ball, .pad, .dot, main > *, .list li { animation:none !important } a.item { transition:none } a.item:hover { transform:none } .ball { left:84px } }
+/* header links, footer, and the parts under the home page */
+.mode { display:grid; place-items:center; width:32px; height:32px; padding:0; border:1px solid var(--border); border-radius:50%; background:transparent; color:var(--text); cursor:pointer }
+.mode:hover { border-color:var(--accent) }
+.mode svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+.mode .moon, :root[data-theme=light] .mode .sun { display:none }
+:root[data-theme=light] .mode .moon { display:block }
+.top nav { align-items:center }
+.top nav { display:flex; gap:20px; font-size:14px; font-weight:500 }
+.top nav a, .foot a { color:var(--muted); text-decoration:none }
+.top nav a:hover, .foot a:hover { color:var(--accent) }
+.foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 20px; width:min(680px, calc(100% - 40px)); margin:0 auto; padding:20px 0 28px; border-top:1px solid var(--border); color:var(--muted); font-size:13px }
+.owner:empty { display:none }
+.hint { margin-top:10px; color:var(--muted); font-size:13px }
+.hint.is-wrong { color:var(--danger) }
+.go .address input:not([type=checkbox]) { height:52px; font-size:18px }
+.go .address .prefix { font-size:18px }
+.go .btn-primary { height:54px; padding:0 30px }
+.entry { display:flex; align-items:stretch; gap:8px }
+.entry a.item { flex:1; min-width:0 }
+.entry .btn { height:auto; min-width:66px; border-radius:12px }
+.what { display:grid; min-width:0 }
+.facts { display:grid; gap:12px; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)) }
+.facts > div { padding:16px; border:1px solid var(--border); border-radius:12px }
+.facts h3 { margin:0 0 4px; font-size:14px }
+.facts p { color:var(--muted); font-size:13px }
+.own { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; margin-top:28px; padding:22px; border:1px solid var(--border); border-radius:12px; background:var(--panel) }
+.own p { margin-top:4px; color:var(--muted); font-size:14px }
+.own-actions { display:flex; flex-wrap:wrap; gap:10px }
+.own-actions .btn-primary { height:36px; padding:0 18px; font-size:13px }
+body.is-hopping .top nav, body.is-hopping .foot { display:none }
+
 @media (max-width:560px) {
+  .go .address .prefix { display:none }
+  .go .address input:not([type=checkbox]) { padding-left:14px }
   main { padding:36px 0 56px }
   .pair { grid-template-columns:1fr }
   .card { padding:18px }

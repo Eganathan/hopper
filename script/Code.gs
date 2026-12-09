@@ -38,6 +38,7 @@ function listLinks() {
   requireOwner_();
   return {
     site: PropertiesService.getScriptProperties().getProperty('SITE_URL') || '',
+    sheet: SpreadsheetApp.getActiveSpreadsheet().getUrl(),
     links: rows_().map(function (r) { return { code: r.code, url: r.url, title: r.title, public: r.isPublic }; }),
   };
 }
