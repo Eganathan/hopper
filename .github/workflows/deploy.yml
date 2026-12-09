@@ -45,6 +45,7 @@ jobs:
         env:
           THEME_URL: ${{ vars.THEME_URL }}
         run: node theme.mjs "$THEME_URL" _site
+      - run: node minify.mjs _site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

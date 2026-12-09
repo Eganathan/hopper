@@ -74,13 +74,27 @@ a.item:hover { border-color:var(--accent) }
 .note { margin-top:18px; min-height:1.6em; color:var(--muted); overflow-wrap:anywhere }
 .warn { margin-top:20px; padding:12px 16px; border:1px solid var(--warn); border-radius:12px; background:var(--panel); font-size:14px }
 
-.waiting { text-align:center }
-.waiting .spin { margin:0 auto 22px }
-.spin, .dot { border-radius:50%; animation:spin .8s linear infinite }
-.spin { width:40px; height:40px; border:3px solid var(--border); border-top-color:var(--accent) }
-.dot { display:inline-block; width:14px; height:14px; margin-right:8px; vertical-align:-2px; border:2px solid currentColor; border-right-color:transparent }
+/* Waiting: a dot hops across three stones while the link is looked up. */
+main.waiting { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px 0 15vh }
+.hop { position:relative; display:flex; justify-content:space-between; width:190px; height:96px; align-items:flex-end; margin-bottom:28px }
+.pad { width:46px; height:8px; border-radius:99px; background:var(--border); animation:pad 2.4s ease-in-out infinite }
+.pad:nth-of-type(3) { animation-delay:.8s } .pad:nth-of-type(4) { animation-delay:1.6s }
+.ball { position:absolute; left:12px; bottom:9px; width:22px; height:22px; border-radius:50%; background:var(--accent); box-shadow:0 0 24px color-mix(in srgb, var(--accent) 55%, transparent); animation:hop 2.4s cubic-bezier(.45,0,.55,1) infinite }
+@keyframes hop {
+  0%, 8% { transform:translate(0,0) scale(1.15,.85) } 20% { transform:translate(36px,-58px) } 33%, 41% { transform:translate(72px,0) scale(1.15,.85) }
+  53% { transform:translate(108px,-58px) } 66%, 74% { transform:translate(144px,0) scale(1.15,.85) } 87% { transform:translate(72px,-76px) } 100% { transform:translate(0,0) scale(1.15,.85) }
+}
+@keyframes pad { 0%, 12% { background:var(--accent); transform:translateY(2px) } 28%, 100% { background:var(--border); transform:none } }
+.chip { margin-bottom:16px; padding:6px 18px; border:1px solid var(--border); border-radius:99px; background:var(--panel); color:var(--accent); font:700 1.35rem var(--display); letter-spacing:-.02em; overflow-wrap:anywhere; max-width:100% }
+main.waiting .lead { margin-bottom:0 }
+main:not(.waiting) > * { animation:rise .35s ease both }
+@keyframes rise { from { opacity:0; transform:translateY(8px) } to { opacity:1; transform:none } }
+.list li { animation:rise .35s ease both } .list li:nth-child(2) { animation-delay:.05s } .list li:nth-child(3) { animation-delay:.1s } .list li:nth-child(n+4) { animation-delay:.15s }
+a.item { transition:border-color .15s ease, transform .15s ease }
+a.item:hover { transform:translateY(-2px) }
+.dot { display:inline-block; width:14px; height:14px; margin-right:8px; vertical-align:-2px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:spin .8s linear infinite }
 @keyframes spin { to { transform:rotate(360deg) } }
-@media (prefers-reduced-motion:reduce) { .spin, .dot { animation:none } }
+@media (prefers-reduced-motion:reduce) { .ball, .pad, .dot, main > *, .list li { animation:none !important } a.item { transition:none } a.item:hover { transform:none } .ball { left:84px } }
 @media (max-width:560px) {
   main { padding:36px 0 56px }
   .pair { grid-template-columns:1fr }

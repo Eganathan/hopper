@@ -7,13 +7,37 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <title>Short links</title>
-  <link rel="icon" href="data:,">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='9' fill='%233a6bc2'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://script.google.com" crossorigin>
+  <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+  <script>
+    // The publishing step fills these in. See .github/workflows/deploy.yml. This runs before the stylesheet loads, so
+    // a link this device has saved opens at once, and the question to Google is on its way while the page appears.
+    const SCRIPT = '__SCRIPT_URL__', BASE = '__BASE__';
+    const KEEP = 60 * 60 * 1000; // a link this device has seen opens at once for this long
+    const READY = SCRIPT !== '' && !SCRIPT.startsWith('__');
+    const safe = url => /^https?:\/\//i.test(url || '');
+    const ask = async query => (await fetch(`${SCRIPT}?${query}`, { signal: AbortSignal.timeout(20000) })).json();
+    // What this device has seen: each link it has opened, and the public list. "hopper-list" cannot clash with a code.
+    const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+    const saved = code => {
+      const opened = read(`hopper:${code}`), list = read('hopper-list'), listed = list?.links.find(l => l.code === code);
+      return listed && !(opened?.at > list.at) ? { url: listed.url, at: list.at } : opened;
+    };
+    const path = decodeURIComponent(location.pathname.slice(BASE.length)).replace(/^\/+|\/+$/g, '').replace(/^index\.html$/, '').toLowerCase();
+    // ?fresh, from the admin page, asks Google again rather than using what this device saved.
+    const known = path && !location.search.includes('fresh') ? saved(path) : null;
+    let early = null, leaving = false;
+    if (known && safe(known.url) && Date.now() - known.at < KEEP) { leaving = true; location.replace(known.url); }
+    else if (path && READY) { early = ask(`code=${encodeURIComponent(path)}`); early.catch(() => {}); }
+  </script>
   <link rel="stylesheet" href="__BASE__style.css">
 </head>
 <body>
   <header class="top"><a class="brand" href="__BASE__">hopper<span aria-hidden="true">.</span></a></header>
   <main id="page">
-    <div class="spin" id="spin" aria-hidden="true" hidden></div>
+    <div class="hop" id="hop" aria-hidden="true" hidden><span class="ball"></span><span class="pad"></span><span class="pad"></span><span class="pad"></span></div>
+    <p class="chip" id="chip" hidden></p>
     <h1 id="heading">Where to?</h1>
     <p class="lead" id="line" role="status">Type the code you were given.</p>
     <form id="go" class="go" hidden>
@@ -25,23 +49,16 @@
     <noscript><p>These short links need JavaScript.</p></noscript>
   </main>
   <script>
-    // The publishing step fills these in. See .github/workflows/deploy.yml.
-    const SCRIPT = '__SCRIPT_URL__', BASE = '__BASE__';
-    const KEEP = 60 * 60 * 1000; // a link this device has seen opens at once for this long
     const $ = id => document.getElementById(id);
     const say = (heading, line) => { $('heading').textContent = heading; $('line').textContent = line; };
-    const safe = url => /^https?:\/\//i.test(url || '');
-    const ask = async query => (await fetch(`${SCRIPT}?${query}`, { signal: AbortSignal.timeout(20000) })).json();
-    // What this device has seen: each link it has opened, and the public list. "hopper-list" cannot clash with a code.
-    const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
     const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } };
     const forget = () => { try { Object.keys(localStorage).filter(k => /^hopper:[a-z0-9-]+$/.test(k)).forEach(k => localStorage.removeItem(k)); } catch { /* private window */ } };
-    const saved = code => {
-      const opened = read(`hopper:${code}`), list = read('hopper-list'), listed = list?.links.find(l => l.code === code);
-      return listed && !(opened?.at > list.at) ? { url: listed.url, at: list.at } : opened;
+    // While a link is being looked up, the page is only the animation and the code.
+    const hopping = code => {
+      $('hop').hidden = $('chip').hidden = !code;
+      $('chip').textContent = code ? `/${code}` : '';
+      $('page').className = code ? 'waiting' : '';
     };
-    const path = decodeURIComponent(location.pathname.slice(BASE.length)).replace(/^\/+|\/+$/g, '').replace(/^index\.html$/, '').toLowerCase();
-
     const draw = links => {
       $('public').querySelector('ul').replaceChildren(...links.filter(l => safe(l.url)).map(link => {
         const item = document.createElement('li'), a = document.createElement('a'), name = document.createElement('b'), code = document.createElement('span');
@@ -68,18 +85,16 @@
     };
 
     const open = async code => {
-      // ?fresh, from the admin page, asks Google again rather than using what this device saved.
-      const known = location.search.includes('fresh') ? null : saved(code);
-      if (known && safe(known.url) && Date.now() - known.at < KEEP) return location.replace(known.url);
-      say('Taking you there', `Looking up “${code}”.`);
-      $('spin').hidden = false;
-      $('page').className = 'waiting';
-      const slow = setTimeout(() => { $('line').textContent = `Still looking up “${code}”. Google is slower than usual.`; }, 5000);
+      hopping(code);
+      say('Hopping over…', 'Finding where this link goes.');
+      const slow = setTimeout(() => { $('line').textContent = 'Google is slower than usual. Still on the way.'; }, 5000);
       try {
-        const answer = await ask(`code=${encodeURIComponent(code)}`);
+        const answer = await early;
         if (answer.version && read('hopper-list') && read('hopper-list').version !== answer.version) { forget(); localStorage.removeItem('hopper-list'); }
         if (answer.ok && safe(answer.url)) {
           write(`hopper:${code}`, { url: answer.url, at: Date.now() });
+          // Seen while the next page loads.
+          say('Here we go', new URL(answer.url).hostname);
           return location.replace(answer.url);
         }
         localStorage.removeItem(`hopper:${code}`);
@@ -88,11 +103,9 @@
         if (known && safe(known.url)) return location.replace(known.url);
         say('Could not look that up', 'The link list did not answer. Try again in a moment.');
       } finally { clearTimeout(slow); }
-      $('spin').hidden = true;
-      $('page').className = '';
+      hopping('');
       showHome();
     };
-
     // The address in front of the box, left out where there is no room for it.
     $('prefix').textContent = matchMedia('(min-width: 420px)').matches ? location.host + BASE : '/';
 
@@ -102,7 +115,8 @@
       if (code) location.href = BASE + encodeURIComponent(code);
     });
 
-    if (SCRIPT.startsWith('__') || !SCRIPT) say('Not set up yet', 'Add your script address as the SCRIPT_URL variable, then publish again. See the README.');
+    if (leaving) { /* already on the way */ }
+    else if (!READY) say('Not set up yet', 'Add your script address as the SCRIPT_URL variable, then publish again. See the README.');
     else if (path) open(path);
     else showHome();
   </script>
