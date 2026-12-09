@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { google, SECRET } from './google.mjs';
 
-// TwoStep.gs is not part of goto: it is kept in extras/ for other projects.
+// TwoStep.gs is not part of Hopper: it is kept in extras/ for other projects.
 const twoStep = (secret, clock) => {
   const g = google({ files: ['extras/TwoStep.gs'], properties: { TOTP_SECRET: secret }, clock });
   g.check = code => g.context.twoStepCheck(code);

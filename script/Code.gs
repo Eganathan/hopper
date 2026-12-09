@@ -1,4 +1,4 @@
-// goto: the Google script behind your short links. It lives in your Google Sheet: Extensions > Apps Script.
+// Hopper: the Google script behind your short links. It lives in your Google Sheet: Extensions > Apps Script.
 // Add this file and Admin.html, then deploy it twice as a web app, both running as you:
 //   1. "Anyone"       the public address: it only reads (open a code, list the public links)
 //   2. "Only myself"  your admin page: add, edit and delete
@@ -29,7 +29,7 @@ function doGet(e) {
     return reply_(found ? { ok: true, url: found.url, version: versionOf_(links) } : { ok: false, error: 'not-found', version: versionOf_(links) });
   }
   if (!isOwner_()) return reply_({ ok: false, error: 'owner-only' });
-  return HtmlService.createHtmlOutputFromFile('Admin').setTitle('goto: your links').addMetaTag('viewport', 'width=device-width, initial-scale=1');
+  return HtmlService.createHtmlOutputFromFile('Admin').setTitle('Hopper: your links').addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
 // ---- the admin page: the owner only ----

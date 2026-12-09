@@ -1,4 +1,4 @@
-/* The look of every goto page. Change the colours at the top to make it yours. */
+/* The look of every Hopper page. Change the colours at the top to make it yours. */
 @font-face { font-family:"DM Sans"; font-weight:400 700; font-display:swap; src:url("fonts/dmsans-latin.woff2") format("woff2") }
 @font-face { font-family:"Manrope"; font-weight:400 800; font-display:swap; src:url("fonts/manrope-latin.woff2") format("woff2") }
 :root {

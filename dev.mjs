@@ -1,4 +1,4 @@
-// Try goto on your machine:  node dev.mjs   (Google is imitated; links are kept in .dev-links.json)
+// Try Hopper on your machine:  node dev.mjs   (Google is imitated; links are kept in .dev-links.json)
 // SCRIPT_URL=<public address> ADMIN_URL=<admin address> node dev.mjs uses your real sheet instead.
 // WAIT=1500 node dev.mjs sets the pretend wait for each answer, in milliseconds.
 import http from 'node:http';
@@ -41,4 +41,4 @@ http.createServer(async (req, res) => {
   if (url.pathname === '/admin/') return send(200, 'text/html; charset=utf-8', await page('admin/index.html'));
   // As on GitHub Pages: any other address gets the 404 page, which is the same page as the home page.
   send(url.pathname === '/' ? 200 : 404, 'text/html; charset=utf-8', await page('index.html'));
-}).listen(port, '127.0.0.1', () => console.log(`goto: http://localhost:${port}/   admin: http://localhost:${port}/admin/${real ? '   (your Google script)' : ''}`));
+}).listen(port, '127.0.0.1', () => console.log(`hopper: http://localhost:${port}/   admin: http://localhost:${port}/admin/${real ? '   (your Google script)' : ''}`));

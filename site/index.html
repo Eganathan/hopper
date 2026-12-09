@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="__BASE__style.css">
 </head>
 <body>
-  <header class="top"><a class="brand" href="__BASE__">goto<span aria-hidden="true">.</span></a></header>
+  <header class="top"><a class="brand" href="__BASE__">hopper<span aria-hidden="true">.</span></a></header>
   <main id="page">
     <div class="spin" id="spin" aria-hidden="true" hidden></div>
     <h1 id="heading">Where to?</h1>
@@ -32,12 +32,12 @@
     const say = (heading, line) => { $('heading').textContent = heading; $('line').textContent = line; };
     const safe = url => /^https?:\/\//i.test(url || '');
     const ask = async query => (await fetch(`${SCRIPT}?${query}`, { signal: AbortSignal.timeout(20000) })).json();
-    // What this device has seen: each link it has opened, and the public list. "goto-list" cannot clash with a code.
+    // What this device has seen: each link it has opened, and the public list. "hopper-list" cannot clash with a code.
     const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
     const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private window */ } };
-    const forget = () => { try { Object.keys(localStorage).filter(k => /^goto:[a-z0-9-]+$/.test(k)).forEach(k => localStorage.removeItem(k)); } catch { /* private window */ } };
+    const forget = () => { try { Object.keys(localStorage).filter(k => /^hopper:[a-z0-9-]+$/.test(k)).forEach(k => localStorage.removeItem(k)); } catch { /* private window */ } };
     const saved = code => {
-      const opened = read(`goto:${code}`), list = read('goto-list'), listed = list?.links.find(l => l.code === code);
+      const opened = read(`hopper:${code}`), list = read('hopper-list'), listed = list?.links.find(l => l.code === code);
       return listed && !(opened?.at > list.at) ? { url: listed.url, at: list.at } : opened;
     };
     const path = decodeURIComponent(location.pathname.slice(BASE.length)).replace(/^\/+|\/+$/g, '').replace(/^index\.html$/, '').toLowerCase();
@@ -55,13 +55,13 @@
     // The saved list shows at once; Google is then asked, and the page updates if anything changed.
     const showHome = async () => {
       $('go').hidden = false;
-      const before = read('goto-list');
+      const before = read('hopper-list');
       if (before) draw(before.links);
       $('loading').hidden = !!before;
       try {
         const { version, links = [] } = await ask('list=public');
         if (before && before.version !== version) forget();
-        write('goto-list', { version, links, at: Date.now() });
+        write('hopper-list', { version, links, at: Date.now() });
         draw(links);
       } catch { /* the saved list, or just the code box */ }
       $('loading').hidden = true;
@@ -77,12 +77,12 @@
       const slow = setTimeout(() => { $('line').textContent = `Still looking up “${code}”. Google is slower than usual.`; }, 5000);
       try {
         const answer = await ask(`code=${encodeURIComponent(code)}`);
-        if (answer.version && read('goto-list') && read('goto-list').version !== answer.version) { forget(); localStorage.removeItem('goto-list'); }
+        if (answer.version && read('hopper-list') && read('hopper-list').version !== answer.version) { forget(); localStorage.removeItem('hopper-list'); }
         if (answer.ok && safe(answer.url)) {
-          write(`goto:${code}`, { url: answer.url, at: Date.now() });
+          write(`hopper:${code}`, { url: answer.url, at: Date.now() });
           return location.replace(answer.url);
         }
-        localStorage.removeItem(`goto:${code}`);
+        localStorage.removeItem(`hopper:${code}`);
         say('No such link', `There is no link called “${code}”. Check the spelling, or type another code.`);
       } catch {
         if (known && safe(known.url)) return location.replace(known.url);

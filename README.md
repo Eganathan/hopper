@@ -1,4 +1,4 @@
-# goto
+# Hopper
 
 Short links on your own site, kept in your own Google Sheet. `yoursite/talk` goes to your slides.
 
@@ -23,7 +23,7 @@ The one script is deployed twice:
 | Public | Anyone | Read: open a code, list the public links |
 | Admin | Only myself | Add, edit and delete |
 
-- There is no goto password. Google signs you in, with your account's two-step sign-in. **Turn that on.**
+- There is no Hopper password. Google signs you in, with your account's two-step sign-in. **Turn that on.**
 - The public address accepts no changes at all.
 - Before every change the script also checks that the caller is its owner, so choosing the wrong *Who has access* cannot open it up. That check relies on *Execute as* being **yourself** on both deployments. Keep the sheet private as well.
 - The `audit` tab of your sheet records every change (the last 500).
@@ -72,4 +72,4 @@ node --test tests/*.test.mjs
 
 ## Extra: two-step codes for other projects
 
-`extras/TwoStep.gs` checks authenticator app codes in any Google Apps Script project. goto does not use it. Add the file, run `setUpTwoStep` once, then call `twoStepCheck(code)`. It does not limit attempts; your code must.
+`extras/TwoStep.gs` checks authenticator app codes in any Google Apps Script project. Hopper does not use it. Add the file, run `setUpTwoStep` once, then call `twoStepCheck(code)`. It does not limit attempts; your code must.
