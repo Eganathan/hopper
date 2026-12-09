@@ -2,7 +2,7 @@
 
 Short links on your own site, kept in your own Google Sheet. `yoursite/talk` goes to your slides.
 
-Each copy is separate: your repository, your sheet, your script, your password. Nothing is sent to the author.
+Each copy is separate: your repository, your sheet, your script. Nothing is sent to the author.
 
 ## What visitors get
 
@@ -36,25 +36,59 @@ Google can take a few seconds to answer. A device saves what it has seen: the ho
 
 ## Set up your own
 
-Follow these steps once.
+It takes about fifteen minutes, once. You need a GitHub account and a Google account.
 
-1. On GitHub, press **Use this template**, or fork this repository.
-2. Make an empty Google Sheet and open **Extensions → Apps Script**.
-3. Replace the code in `Code.gs` with `script/Code.gs`. Press **+ → HTML**, name it `Admin`, paste `script/Admin.html`, and save.
-4. In **Project Settings → Script properties**, add `SITE_URL` with your site's address.
-5. **Deploy → New deployment → Web app**: *Execute as* yourself, *Who has access* **Only myself**. Authorize it. This is your **admin address**.
-6. **Deploy → New deployment → Web app**: *Execute as* yourself, *Who has access* **Anyone**. This is your **public address**.
-7. In your repository, open **Settings → Secrets and variables → Actions → Variables**. Add `SCRIPT_URL` (public) and `ADMIN_URL` (admin).
-8. Open **Settings → Pages** and set *Source* to **GitHub Actions**. Add your own domain there if you have one.
-9. Open **Actions → Publish → Run workflow**.
+### 1. Your copy of the code
 
-After changing the script, use **Deploy → Manage deployments → pencil → New version** on both deployments, so their addresses stay the same.
+On GitHub, press **Use this template** (or fork it). On a fork, open the **Actions** tab and enable workflows: GitHub turns them off for forks.
 
-If several Google accounts are signed in to one browser, Google may fail to open the admin address. Use a browser profile with only your own.
+### 2. The sheet and script
+
+1. Make an empty Google Sheet. Open **Extensions → Apps Script**.
+2. Replace everything in `Code.gs` with [`script/Code.gs`](script/Code.gs).
+3. Press **+ → HTML**, name it `Admin`, and replace everything in it with [`script/Admin.html`](script/Admin.html). Save both.
+4. In **Project Settings → Script properties**, add `SITE_URL` with the address your links will have, for example `https://go.example.com/`.
+
+### 3. Two deployments
+
+Both are **Deploy → New deployment**, gear → **Web app**, with **Execute as: Me**.
+
+| | Who has access | What you copy |
+|---|---|---|
+| First | **Only myself** | your admin address |
+| Second | **Anyone** | your public address |
+
+Google warns that the app is unverified, because it is your own script and Google has not reviewed it. Choose **Advanced → Go to (your project)** to allow it.
+
+**Check "Execute as" says Me, not "User accessing the web app".** The owner check depends on it.
+
+Open the admin address. You should see "Your links".
+
+### 4. Publish
+
+1. In your repository, open **Settings → Secrets and variables → Actions → Variables**. Add `SCRIPT_URL` (public address) and `ADMIN_URL` (admin address).
+2. Open **Settings → Pages** and set *Source* to **GitHub Actions**. Add your own domain there if you have one.
+3. Open **Actions → Publish → Run workflow**.
+
+### Later
+
+To change the script, paste the new files, then **Deploy → Manage deployments → pencil → New version** on **both** deployments. A *new* deployment would get a different address.
+
+### If something goes wrong
+
+| You see | Do this |
+|---|---|
+| "Not set up yet" on your site | Add the variables, then run **Publish** again |
+| Google "unable to open the file" on the admin address | Several Google accounts are signed in. Use a browser profile with only yours |
+| `owner-only` on the admin address | Sign in with the account that owns the sheet, and check **Execute as: Me** |
+| "Rhino runtime is deprecated" | The deployment holds an old version. Make a **New deployment** and update the variable |
+| An old address still opens after an edit | Your device saved it for up to an hour. Add `?fresh` to the short link |
 
 ## Make it yours
 
-Colours and fonts are at the top of `site/style.css`.
+Colours are at the top of `site/style.css`. To keep your look apart from the code, put it in a stylesheet of its own and add its address as the `THEME_URL` variable: publishing adds it after the plain one.
+
+The **QR** button in the admin page opens [tools.eknath.dev](https://tools.eknath.dev/tools/barcode/) with your short link after the `#`, which browsers do not send to a server. Change `QR` in `script/Admin.html` to use another.
 
 ## Try it on your machine
 

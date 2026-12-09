@@ -40,6 +40,11 @@ jobs:
               fs.writeFileSync(file, fs.readFileSync(file, "utf8").replaceAll("__SCRIPT_URL__", url).replaceAll("__ADMIN_URL__", admin).replaceAll("__BASE__", (process.env.BASE || "") + "/"));
             fs.copyFileSync("_site/index.html", "_site/404.html");
           '
+      - name: Add your theme
+        if: ${{ vars.THEME_URL != '' }}
+        env:
+          THEME_URL: ${{ vars.THEME_URL }}
+        run: node theme.mjs "$THEME_URL" _site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

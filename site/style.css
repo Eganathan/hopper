@@ -1,18 +1,16 @@
-/* The look of every Hopper page. Change the colours at the top to make it yours. */
-@font-face { font-family:"DM Sans"; font-weight:400 700; font-display:swap; src:url("fonts/dmsans-latin.woff2") format("woff2") }
-@font-face { font-family:"Manrope"; font-weight:400 800; font-display:swap; src:url("fonts/manrope-latin.woff2") format("woff2") }
+/* The look of every Hopper page. Change the colours at the top to make it yours,
+   or set the THEME_URL variable to a stylesheet of your own: publishing adds it after this one. */
 :root {
   color-scheme:light dark;
-  --bg:#f5f7fa; --panel:#fff; --text:#172033; --muted:#616a7f; --border:#dde3ec; --edge:#7e889b; --soft:#eef2f8;
-  --accent:#315efb; --fill:#315efb; --danger:#b3261e; --warn:#8a5a00;
-  --body:"DM Sans",system-ui,sans-serif; --display:Manrope,"DM Sans",sans-serif;
+  --bg:#f6f6f7; --panel:#fff; --text:#1c1c1f; --muted:#62626b; --border:#e0e0e4; --edge:#82828c; --soft:#eeeef1;
+  --accent:#2f5fb3; --fill:#2f5fb3; --danger:#b3261e;
+  --body:system-ui,-apple-system,"Segoe UI",sans-serif; --display:var(--body);
 }
 @media (prefers-color-scheme:dark) {
-  :root { --bg:#0d1422; --panel:#151f30; --text:#edf2fa; --muted:#a5b2c7; --border:#2c3a50; --edge:#667693; --soft:#1d2a3e; --accent:#9db8ff; --fill:#3b5cdb; --danger:#f0716f; --warn:#f5b84d }
+  :root { --bg:#121214; --panel:#1c1c20; --text:#ececef; --muted:#a8a8b2; --border:#303036; --edge:#70707c; --soft:#26262c; --accent:#8fb2f0; --fill:#3a6bc2; --danger:#f0716f }
 }
 * { box-sizing:border-box }
 body { margin:0; min-height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--text); font:15px/1.6 var(--body) }
-body::before { content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; background:radial-gradient(48rem 26rem at 80% -8rem, color-mix(in srgb, var(--accent) 13%, transparent), transparent 70%) }
 [hidden] { display:none !important }
 a { color:var(--accent) }
 h1,h2 { font-family:var(--display); line-height:1.2; letter-spacing:-.035em; margin:0 }
@@ -21,7 +19,7 @@ h2 { font-size:1.15rem; font-weight:700 }
 p { margin:0 }
 
 .top { display:flex; align-items:center; justify-content:space-between; gap:16px; width:min(680px, calc(100% - 40px)); margin:0 auto; padding:18px 0; border-bottom:1px solid var(--border) }
-.brand { font:800 1.35rem var(--display); letter-spacing:-.07em; color:var(--text); text-decoration:none }
+.brand { font:800 1.35rem var(--display); letter-spacing:-.04em; color:var(--text); text-decoration:none }
 .brand span { color:var(--accent) }
 main { flex:1; width:min(680px, calc(100% - 40px)); margin:0 auto; padding:56px 0 72px }
 main.narrow { width:min(420px, calc(100% - 40px)) }
@@ -29,7 +27,7 @@ main.narrow { width:min(420px, calc(100% - 40px)) }
 .section-title { display:flex; align-items:baseline; justify-content:space-between; gap:12px; margin:44px 0 14px }
 .section-title small { color:var(--muted) }
 
-/* buttons and fields, as on the eknath.dev sites */
+/* buttons and fields */
 .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:36px; padding:0 15px; border:1px solid var(--border); border-radius:999px; background:var(--panel); color:var(--text); font:600 13px/1 var(--body); cursor:pointer; white-space:nowrap }
 .btn:hover { border-color:var(--accent); background:var(--soft) }
 .btn:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
